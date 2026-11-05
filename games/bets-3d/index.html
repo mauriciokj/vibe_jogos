@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f0df"><meta name="description" content="Bets de Rua: um protótipo de taco em 3D. Proteja a lata, rebata e cruze os tacos com sua dupla.">
+<title>Bets de Rua • Vibe Jogos</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage" aria-label="Rua de bairro em 3D com quatro jogadores e duas latas"></div>
+<header class="topbar"><a href="/" class="brand" aria-label="Voltar ao catálogo Vibe Jogos">↖ VIBE JOGOS</a><div class="wordmark">BETS <em>de Rua</em></div><div class="top-actions"><button id="sound" aria-label="Ativar som">Som: off</button><button id="pause" aria-label="Pausar partida">Ⅱ Pausa</button><button id="fullscreen" aria-label="Alternar tela cheia">⛶</button></div></header>
+<main>
+<section id="hud" class="hidden" aria-label="Placar da partida">
+  <div class="scoreboard"><div class="team sol"><small>DUPLA DO SOL <span id="sol-role">TACOS</span></small><b id="score0">00</b></div><div class="score-middle"><span>ATÉ <b id="goal">5</b></span><small>VALE A RUA</small></div><div class="team rua"><small>DUPLA DA RUA <span id="rua-role">BOLA</span></small><b id="score1">00</b></div></div>
+  <div class="side-info"><span id="role-label">VOCÊ NOS TACOS</span><p id="fouls">PARA TRÁS <b>0 / 3</b></p><p id="protection">● DUAS LATAS PROTEGIDAS</p></div>
+</section>
+<div id="ball-guide" class="ball-guide hidden" aria-live="off"><i>↑</i><span>Bola</span></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<section id="play-controls" class="play-controls hidden" aria-label="Controles da partida">
+  <div class="player-line"><span class="control-dot"></span><b id="player-name">BIA</b><span id="player-role">TACO</span><button id="camera" class="camera-toggle" aria-label="Alternar câmera" aria-pressed="false">Câmera: Geral <kbd>C</kbd></button><button id="switch" aria-label="Trocar personagem da sua dupla">⇄ <kbd>Tab</kbd></button></div>
+  <div id="timing" class="timing"><div class="timing-label"><span id="timing-label">ESPERE O ARREMESSO</span><span>REBATIDA</span></div><div class="timing-track"><div class="sweet"></div><i id="timing-ball"></i><span class="late"></span></div></div>
+  <p id="context-hint">Espaço para rebater quando a bola entrar na faixa amarela.</p>
+  <div class="buttons"><button id="primary" class="primary"><kbd>Espaço</kbd><span>Rebater</span></button><button id="run"><kbd>R</kbd><span>Correr</span></button><button id="return"><kbd>X</kbd><span>Voltar</span></button><button id="lift"><kbd>Q</kbd><span>Levantar taco</span></button></div>
+</section>
+<div id="movement" class="movement hidden" aria-label="Direção para buscar a bola"><button data-move="up" aria-label="Mover para o fundo">↑</button><div><button data-move="left" aria-label="Mover à esquerda">←</button><button data-move="down" aria-label="Mover para a frente">↓</button><button data-move="right" aria-label="Mover à direita">→</button></div><small>WASD / SETAS</small></div>
+<section id="menu" class="menu-panel">
+  <div class="eyebrow"><span></span> UM CLÁSSICO DO BAIRRO · PROTÓTIPO 0.2</div>
+  <h1>Duas latas.<br>Uma rua.<br><em>Bora jogar?</em></h1>
+  <p class="intro">Taco no círculo, lata protegida.<br>Rebata, corra e encontre sua dupla no meio da rua.</p>
+  <div class="rules"><p><b>01</b><span><strong>Acerte o tempo.</strong> Espaço para rebater. Golpe tardio pode ir para trás; três passam os tacos.</span></p><p><b>02</b><span><strong>Chame a corrida.</strong> R faz a dupla correr. Cada encontro de tacos vale um ponto. X volta antes do encontro.</span></p><p><b>03</b><span><strong>Olho na lata.</strong> Fora do círculo, você fica exposto. Na bola, use WASD e Espaço para arremessar.</span></p></div>
+  <div class="menu-options"><label for="target">Vitória em</label><select id="target"><option value="3">3 pontos · rapidinha</option><option value="5" selected>5 pontos · partida curta</option><option value="10">10 pontos · vale a rua</option></select></div>
+  <div class="menu-options"><label for="camera-select">Câmera</label><select id="camera-select"><option value="overview">Visão geral</option><option value="first-person">1ª pessoa · olhar assistido</option></select></div>
+  <button id="start" class="start">BORA PRO TACO <span>↗</span></button>
+  <p class="menu-foot">Você controla um por vez · 3 personagens com IA<br><kbd>C</kbd> alterna câmera · <kbd>Tab</kbd> troca sua dupla<br> <kbd>P</kbd> pausa · <kbd>F</kbd> tela cheia</p>
+</section>
+<section id="pause-panel" class="modal hidden"><div><span class="eyebrow">A RUA ESPERA</span><h2>Um respiro.</h2><p>A partida está pausada.</p><button id="resume" class="start">VOLTAR PRA RUA ↗</button><button id="restart-paused" class="text-button">Recomeçar partida</button></div></section>
+<section id="end-panel" class="modal hidden"><div><span class="eyebrow">FIM DE PARTIDA</span><h2 id="end-title">A rua é nossa!</h2><p id="end-score"></p><button id="restart" class="start">BORA MAIS UMA ↗</button><a href="/" class="text-button">Voltar aos jogos</a></div></section>
+<div id="error" class="modal hidden" role="alert"><div><h2>A rua não abriu.</h2><p id="error-message">Este navegador precisa de WebGL 2 para jogar. Tente um navegador atualizado com aceleração gráfica.</p><a href="/">Voltar ao catálogo</a></div></div>
+</main><footer class="scene-note" id="scene-note">RUA DO SOL, S/N <span>BRASIL · FIM DE TARDE</span></footer>
+<script type="module" src="main.mjs"></script>
+</body></html>

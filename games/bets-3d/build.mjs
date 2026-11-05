@@ -1,0 +1,12 @@
+import { readFile, mkdir, cp, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+const root=fileURLToPath(new URL('.',import.meta.url)), output=join(root,'output/build');
+for(const script of ['model.mjs','scene.mjs','main.mjs','camera.mjs'])execFileSync(process.execPath,['--check',join(root,script)]);
+const html=await readFile(join(root,'index.html'),'utf8');
+for(const asset of ['main.mjs','style.css'])if(!html.includes(asset))throw new Error(`Missing ${asset}`);
+for(const asset of ['vendor/three.module.js','vendor/three.core.js','vendor/LICENSE'])await readFile(join(root,asset));
+await rm(output,{recursive:true,force:true});await mkdir(output,{recursive:true});
+for(const asset of ['index.html','style.css','main.mjs','model.mjs','scene.mjs','camera.mjs','vendor'])await cp(join(root,asset),join(output,asset),{recursive:true});
+console.log('Static build ready: games/bets-3d/output/build (Three.js r187, no CDN).');
