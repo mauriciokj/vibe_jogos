@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#28afee">
+  <title>Voa, Sucata! • Vibe Jogos</title>
+  <link rel="stylesheet" href="game.css">
+</head>
+<body data-mode="hangar">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8M19 4.5q7 7.5 0 15"/></symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+      <symbol id="question" viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4c-2 1-3 1.4-3 3m0 4v.4" stroke-width="3.5"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+      <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></symbol>
+      <symbol id="cup" viewBox="0 0 32 32">
+        <g stroke="#844521" stroke-width="1.8">
+          <path d="M9 7H3q0 10 10 10m10-10h6q0 10-10 10" stroke-width="2.7" stroke="#c97b00"/>
+          <path fill="#ffb311" d="M14 15h4l1 10h-6z"/>
+          <path fill="#ffd429" d="M7 4h18q0 16-9 16T7 4Z"/>
+          <path stroke="#fff9c3" d="M10 7q0 4 1.3 6"/>
+          <path fill="#ea8912" d="M10 24h12l2 5H8z"/>
+        </g>
+      </symbol>
+      <symbol id="star" viewBox="0 0 32 32"><path d="m16 1 5 10 10 1-7.5 7.5L26 30l-10-5-10 5 2.5-10.5L1 12l10-1Z"/></symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m7 4 8 8-8 8" stroke-width="4.4"/></symbol>
+    </defs>
+  </svg>
+  <canvas id="game" aria-label="Avião artesanal na baía"></canvas>
+  <main>
+    <section id="workshop">
+      <h1 aria-label="Voa, Sucata!">
+        <svg viewBox="0 0 340 168" aria-hidden="true">
+          <g transform="translate(28,2) skewX(-11)" stroke="#112e50" stroke-linejoin="round">
+            <path d="M65 35 5 23l11 17 45 7-39-1 10 15 37 5 2-22m175-9 60-12-11 17-45 7 39-1-10 15-37 5-2-22" stroke-width="9" fill="#fff9e6"/>
+            <path d="M65 35 5 23l11 17 45 7-39-1 10 15 37 5 2-22m175-9 60-12-11 17-45 7 39-1-10 15-37 5-2-22" stroke="none" fill="#fff9e6"/>
+            <g text-anchor="middle" style="paint-order:stroke" stroke-width="16">
+              <text x="155" y="84" font-size="98" fill="#143254">VOA,</text>
+              <text x="155" y="76" font-size="98" fill="#fff9e8">VOA,</text>
+              <text x="155" y="153" font-size="86" fill="#102745" textLength="315" lengthAdjust="spacingAndGlyphs">SUCATA!</text>
+              <text x="155" y="147" font-size="86" fill="#ff9223" textLength="315" lengthAdjust="spacingAndGlyphs">SUCATA!</text>
+              <text x="155" y="141" font-size="86" fill="#ffde38" stroke="none" textLength="315" lengthAdjust="spacingAndGlyphs">SUCATA!</text>
+            </g>
+          </g>
+        </svg>
+      </h1>
+      <div id="controls">
+        <div id="selector" role="group" aria-label="Montar avião"></div>
+        <button class="primary" id="start">Decolar<svg class="icon"><use href="#chevron" x="-5"/><use href="#chevron" x="5"/></svg></button>
+      </div>
+    </section>
+    <div id="tools">
+      <div id="record" class="tile"><svg class="icon"><use href="#cup"/></svg><div><small>Recorde</small><span id="best">0,00 s</span></div></div>
+      <button id="help" class="round" aria-label="Como jogar" title="Como jogar"><svg class="icon"><use href="#question"/></svg></button>
+      <button id="sound" class="round" aria-label="Desativar som"><svg class="icon"><use href="#speaker"/></svg></button>
+      <button id="fullscreen" class="round" aria-label="Tela cheia" title="Tela cheia (F)"><svg class="icon"><use href="#expand"/></svg></button>
+      <button id="pause" class="round" aria-label="Pausar" title="Pausar (P)"><svg class="icon"><use href="#pauseIcon"/></svg></button>
+    </div>
+    <section id="hud" class="tile">
+      <div><small>Tempo no ar</small><span id="clock"></span></div>
+      <div><small>Distância</small><span id="meters"></span></div>
+      <div><small>Velocidade</small><span id="speed"></span></div>
+    </section>
+    <section id="launch">
+      <div class="floating">Acerte o verde!</div>
+      <div id="meter"><i></i></div>
+      <button class="primary" id="push">Impulsionar <kbd>Espaço</kbd></button>
+    </section>
+    <div class="floating" id="notice" aria-live="polite"></div>
+    <div id="touch">
+      <div><button class="round" data-key="ArrowLeft" aria-label="Esquerda">←</button><button class="round" data-key="ArrowRight" aria-label="Direita">→</button></div>
+      <div><button class="round" data-key="ArrowDown" aria-label="Baixar o nariz">↓</button><button class="round" data-key="ArrowUp" aria-label="Levantar o nariz">↑</button></div>
+    </div>
+  </main>
+  <dialog id="panel"></dialog>
+  <noscript>Ative o JavaScript para jogar.</noscript>
+  <script src="../river-raid-3d/vendor/three.min.js"></script>
+  <script src="art.js"></script>
+  <script src="plane.js"></script>
+  <script src="bay.js"></script>
+  <script src="flight.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
