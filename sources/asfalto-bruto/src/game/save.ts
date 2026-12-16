@@ -1,11 +1,13 @@
+import { SALINAS } from './salinas';
+import { FAROL } from './farol';
 import { championshipBikeState, normalizeChampionship } from './championship';
 import { HELMETS, HELMET_COLORS, equippedHelmet, getHelmetColor, ownsHelmet } from './helmets';
 import { WEAPONS, equippedWeapon, getWeapon } from './weapons';
 import { CONDITIONS, raceCondition, recordKey } from './conditions';
-import { BIKES, TRACKS, clamp, getTrack } from './content';
+import { BIKES, TRACKS, CAREER_TRACKS, clamp, getTrack } from './content';
 import { KNEE_PADS, NITRO_PRICE, equippedKneePad, getKneePad, kneePadPrerequisite, nitroCount } from './equipment';
 import type { RaceState, SaveData, Upgrade } from './types';
-import { policeReward, racePayout } from './rewards';
+import { policeReward, racePayout, type RacePayout } from './rewards';
 import { BICYCLE_ID, POLICE_BIKE_ID } from './bikes';
 import { enteredBike } from './police-bike';
 import type { RaceResult } from './types';
@@ -18,10 +20,11 @@ export function freshSave(): SaveData {
 export function loadSave(): SaveData {
   try {
     const raw = localStorage.getItem(SAVE_KEY); if (!raw) return freshSave();
-    return normalizeSave(JSON.parse(raw));
+    return normalizeSave(JSON.parse(raw),true);
   } catch { return freshSave(); }
 }
-export function normalizeSave(saved: any): SaveData {
+export function normalizeSave(saved: any, local=false): SaveData {
+  const tracks=local?CAREER_TRACKS:TRACKS;
   try {
     if (!saved || saved.version !== 1) return freshSave();
     const valid = freshSave();
@@ -30,7 +33,7 @@ export function normalizeSave(saved: any): SaveData {
     valid.owned = Array.isArray(saved.owned) ? BIKES.filter(b => saved.owned.includes(b.id)).map(b => b.id) : ['ferro'];
     if (!valid.owned.includes('ferro')) valid.owned.unshift('ferro');
     valid.bikeId = valid.owned.includes(saved.bikeId) ? saved.bikeId : 'ferro';
-    valid.unlocked = Number.isInteger(saved.unlocked) ? clamp(saved.unlocked, 0, TRACKS.length-1) : 0;
+    valid.unlocked = Number.isInteger(saved.unlocked) ? clamp(saved.unlocked, 0, tracks.length-1) : 0;
     valid.races = Number.isFinite(saved.races) ? Math.max(0, saved.races) : 0;
     valid.muted = saved.muted === true;
     valid.raceCondition = raceCondition(saved.raceCondition);
@@ -49,14 +52,18 @@ export function normalizeSave(saved: any): SaveData {
       valid.upgrades[id] = { engine: 0, armor: 0, handling: 0 };
       for (const key of ['engine', 'armor', 'handling'] as const) valid.upgrades[id][key] = Number.isInteger(saved.upgrades?.[id]?.[key]) ? clamp(saved.upgrades[id][key], 0, 3) : 0;
     }
-    for (const id of TRACKS.flatMap(t=>CONDITIONS.map(c=>recordKey(t.id,c.id)))) {
+    for (const id of tracks.flatMap(t=>CONDITIONS.map(c=>recordKey(t.id,c.id)))) {
       const r = saved.records?.[id];
       if (r && Number.isFinite(r.time) && r.time > 0 && Number.isInteger(r.place) && r.place >= 1 && r.place <= 8) valid.records[id] = { time: r.time, place: r.place };
     }
     // An existing top-five record on the former last track unlocks the expansion.
-    for(const track of TRACKS)if(CONDITIONS.some(c=>(valid.records[recordKey(track.id,c.id)]?.place ?? 99)<=5))valid.unlocked=Math.max(valid.unlocked,Math.min(TRACKS.length-1,track.index+1));
-    valid.raceTrackId=TRACKS.find(t=>t.id===saved.raceTrackId && t.index<=valid.unlocked)?.id ?? 'costa';
-    const championship=normalizeChampionship(saved.championship,normalizeSave);if(championship)valid.championship=championship;
+    for(const track of tracks)if(CONDITIONS.some(c=>(valid.records[recordKey(track.id,c.id)]?.place ?? 99)<=5))valid.unlocked=Math.max(valid.unlocked,Math.min(tracks.length-1,track.index+1));
+    const championship=normalizeChampionship(saved.championship,v=>normalizeSave(v,local),local);
+    if(championship){
+      valid.championship=championship;
+      if(local && championship.status==='complete' && championship.stage===5)valid.unlocked=Math.max(valid.unlocked,FAROL.index);
+    }
+    valid.raceTrackId=tracks.find(t=>t.id===saved.raceTrackId && t.index<=valid.unlocked)?.id ?? 'costa';
     valid.achievements=normalizeAchievements(saved.achievements);reconcileAchievements(valid);
     return valid;
   } catch { return freshSave(); }
@@ -180,8 +187,8 @@ export function settleGuestOnlineResult(save:SaveData,state:RaceState,id:string,
   save.onlineResults=[...(save.onlineResults ?? []),entryId].slice(-64);
   return {unlocked,achievements,policeBonus,payout};
 }
-export function settleRace(save: SaveData, state: RaceState, options: {starterRepair?:boolean;mode?:AchievementMode} = {}) {
-  if (!state.result || state.multiplayer) return;
+export function settleRace(save: SaveData, state: RaceState, options: {starterRepair?:boolean;mode?:AchievementMode;localCareer?:boolean} = {}):RacePayout|undefined {
+  if (!state.result || state.multiplayer || (!options.localCareer && (state.trackId===FAROL.id || state.trackId===SALINAS.id))) return;
   const payout = racePayout(state.trackId, state.result, save.records[recordKey(state.trackId,state.condition)]?.time);
   if(unlockBicycle(save,state.result))payout.secretUnlocked=true;
   if(unlockPoliceBike(save,state))payout.policeBikeUnlocked=true;
@@ -195,7 +202,7 @@ export function settleRace(save: SaveData, state: RaceState, options: {starterRe
     const key = recordKey(state.trackId,state.condition);
     const old = save.records[key];
     save.records[key] = { time: Math.min(old?.time ?? Infinity, result.time), place: Math.min(old?.place ?? 8, result.place) };
-    if (result.place <= 5) save.unlocked = Math.max(save.unlocked, Math.min(TRACKS.length-1, getTrack(state.trackId).index + 1));
+    if (result.place <= 5) save.unlocked = Math.max(save.unlocked, Math.min((options.localCareer?CAREER_TRACKS:TRACKS).length-1, getTrack(state.trackId).index + 1));
   }
   // A sponsor restores the starter bike to a safe minimum, so failure never locks out play.
   if (options.starterRepair!==false && (save.condition.ferro ?? 100) < 55) save.condition.ferro = 55;

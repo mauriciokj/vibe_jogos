@@ -37,13 +37,123 @@ module.exports = __toCommonJS(asfalto_exports);
 var import_node_http2 = require("node:http");
 
 // src/version.ts
-var GAME_VERSION = "1.8.1-beta";
+var GAME_VERSION = "1.9.0-beta";
 
 // server/service.ts
 var import_node_http = require("node:http");
 var import_node_crypto2 = require("node:crypto");
 var import_node_net = require("node:net");
 var import_ws = require("ws");
+
+// src/game/farol.ts
+var FAROL = {
+  id: "farol",
+  name: "Serra do Farol",
+  region: "ESCARPA DA VIGIA",
+  distance: 4600,
+  difficulty: "COTOVELOS",
+  prize: 1850,
+  index: 6,
+  level: 1,
+  theme: "coast",
+  sky: ["#485478", "#d78e86", "#ffd69d"],
+  land: ["#677f6b", "#627863"],
+  road: ["#505862", "#4c545d"],
+  accent: "#ffdb85"
+};
+var FAROL_CORNERS = [
+  { start: 280, end: 540, bend: 1.35, ramp: 90 },
+  { start: 680, end: 890, bend: -2.7, ramp: 55 },
+  { start: 940, end: 1160, bend: 2.9, ramp: 60 },
+  { start: 1480, end: 1850, bend: -1.65, ramp: 105 },
+  { start: 2100, end: 2400, bend: 2.1, ramp: 75 },
+  { start: 2640, end: 2820, bend: -3.05, ramp: 55 },
+  { start: 2870, end: 3080, bend: 2.85, ramp: 65 },
+  { start: 3300, end: 3680, bend: -1.2, ramp: 110 },
+  { start: 3950, end: 4200, bend: 2.15, ramp: 70 }
+];
+var GALLERY = { start: 1260, end: 1356 };
+var LOOKOUT = { start: 1900, end: 2010 };
+function atLookout(z) {
+  return z >= LOOKOUT.start && z < LOOKOUT.end;
+}
+
+// src/game/salinas.ts
+var SALINAS = {
+  id: "salinas",
+  name: "Salinas do Espelho",
+  region: "COSTA DO SAL",
+  distance: 3e3,
+  difficulty: "ALAGAMENTOS",
+  level: 1,
+  index: 7,
+  prize: 1450,
+  theme: "salinas",
+  sky: ["#467fae", "#f3a7ab", "#ffe3b1"],
+  land: ["#86d0cb", "#81c9c7"],
+  road: ["#485465", "#445061"],
+  accent: "#ffca68"
+};
+var SALT_BENDS = [
+  { start: 480, end: 655, bend: -1.82, ramp: 62 },
+  { start: 705, end: 892, bend: 1.87, ramp: 64 },
+  { start: 1410, end: 1580, bend: 2.12, ramp: 53 },
+  { start: 1620, end: 1795, bend: -2.07, ramp: 55 },
+  { start: 2250, end: 2520, bend: -1.51, ramp: 88 }
+];
+var CROSSINGS = [
+  { start: 390, end: 564, wet: 1 },
+  { start: 1320, end: 1476, wet: -1 },
+  { start: 2160, end: 2340, wet: 1 }
+];
+function saltWater(z, x) {
+  return Math.abs(x) <= 7 && CROSSINGS.some((c) => z >= c.start && z < c.end && x * c.wet >= 0);
+}
+
+// src/game/road-events.ts
+var START = GALLERY.start - 65;
+var LAST_CALL = GALLERY.end + 64;
+var SPRINT = 400;
+var MAX_GAP = 55;
+function callGoose(g, p, time) {
+  if (g.phase !== "calling" || p.z < START || p.z > LAST_CALL) return;
+  g.callTime = time;
+  if (++g.calls === 3) {
+    g.finish = p.z + SPRINT;
+    g.launchSpeed = Math.min(37.5, p.speed + 8);
+    g.phase = "chase";
+  }
+}
+function chase(g, p, time, before, dt) {
+  if (g.phase !== "calling" && g.phase !== "chase") return;
+  if (g.phase === "calling") {
+    if (p.z > LAST_CALL) g.phase = "missed";
+    return;
+  }
+  const gooseSpeed = Math.min(37.5, g.launchSpeed + (time - g.callTime) * 8);
+  g.gap = Math.min(MAX_GAP, g.gap + (p.z - before) - gooseSpeed * dt);
+  if (g.gap <= 0) {
+    g.gap = 0;
+    g.phase = "caught";
+  } else if (p.z >= g.finish) {
+    g.phase = "escaped";
+  }
+  if (g.phase !== "chase") g.endedAt = time;
+}
+function crossSalt(g, p, time) {
+  const crossing = CROSSINGS[g.clean.length];
+  if (!crossing || p.z < crossing.start) return;
+  if (p.z < crossing.end) {
+    if (p.recovery || p.x * crossing.wet >= 0 || Math.abs(p.x) > 7) g.dry = false;
+    return;
+  }
+  g.clean.push(g.dry);
+  g.splits.push(time);
+  g.dry = true;
+  if (g.clean.length === CROSSINGS.length && g.clean.every(Boolean)) {
+    g.flockAt = time;
+  }
+}
 
 // src/game/conditions.ts
 var CONDITIONS = [
@@ -241,8 +351,18 @@ function ruralEvent(seed, condition) {
 var roadHalf = (trackId, z = 0) => trackId === "mata" ? forestRoad(z).half : trackId === "terra" ? 4.2 : 7;
 var lateralLimit = (trackId, z = 0) => roadHalf(trackId, z) + 3.5;
 var roadLanes = (trackId, z = 0) => trackId === "mata" ? forestRoad(z).lanes : trackId === "terra" ? [-2.1, 2.1] : [-5.25, -1.75, 1.75, 5.25];
-var surfaceGrip = (trackId, condition, z = 0, x = 0) => roadGrip(condition) * (trackId === "terra" ? 0.92 : trackId === "mata" ? 1 - forestMudAt(z, x) * (raceCondition(condition) === "rain" ? 0.48 : 0.42) : 1);
-var surfaceBraking = (trackId, condition, z = 0, x = 0) => brakeGrip(condition) * (trackId === "terra" ? 0.94 : trackId === "mata" ? 1 - forestMudAt(z, x) * 0.22 : 1);
+function surfaceGrip(trackId, condition, z = 0, x = 0) {
+  const grip = roadGrip(condition);
+  if (trackId === "salinas" && saltWater(z, x)) return grip * 0.72;
+  if (trackId === "mata") return grip * (1 - forestMudAt(z, x) * (raceCondition(condition) === "rain" ? 0.48 : 0.42));
+  return trackId === "terra" ? grip * 0.92 : grip;
+}
+function surfaceBraking(trackId, condition, z = 0, x = 0) {
+  const brake = brakeGrip(condition);
+  if (trackId === "salinas" && saltWater(z, x)) return brake * 0.61;
+  if (trackId === "mata") return brake * (1 - forestMudAt(z, x) * 0.22);
+  return trackId === "terra" ? brake * 0.94 : brake;
+}
 var surfaceDrag = (trackId, condition, z = 0, x = 0, speed = 30) => trackId === "terra" ? raceCondition(condition) === "rain" ? 1.1 : 0.6 : trackId === "mata" ? forestMudAt(z, x) * 14 * Math.min(1, Math.max(0, speed) / 22) : 0;
 function trafficShape(trackId, kind) {
   const width = kind === "tractor" ? 3 : kind === "truck" ? 4.5 : trackId === "terra" ? 3.1 : 3.7;
@@ -441,8 +561,9 @@ var TRACKS = [
   { id: "terra", name: "Terra Brava", region: "CAMINHOS DO INTERIOR", distance: 7200, difficulty: "TERRA", prize: 2500, index: 4, level: 1, theme: "rural", sky: ["#577f91", "#dfa385", "#f7d5a4"], land: ["#829454", "#78874c"], road: ["#b77749", "#b27346"], accent: "#efbd80" },
   FOREST_TRACK
 ];
+var CAREER_TRACKS = [...TRACKS, FAROL, SALINAS];
 function getTrack(id) {
-  return TRACKS.find((t) => t.id === id) ?? TRACKS[0];
+  return CAREER_TRACKS.find((t) => t.id === id) ?? TRACKS[0];
 }
 function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v));
@@ -451,6 +572,8 @@ var cornerCache = /* @__PURE__ */ new Map();
 function trackCorners(trackId) {
   const track = getTrack(trackId), cached = cornerCache.get(track.id);
   if (cached) return cached;
+  if (trackId === SALINAS.id) return SALT_BENDS;
+  if (trackId === FAROL.id) return FAROL_CORNERS;
   if (track.theme === "forest") return FOREST_CORNERS;
   if (track.theme === "port") return PORT_CORNERS;
   if (track.theme === "rural") return RURAL_CORNERS;
@@ -497,7 +620,7 @@ var GUARD_RAIL_X = 7.75;
 var GUARD_RAIL_CLEARANCE = 0.75;
 var GUARD_RAIL_LIMIT = GUARD_RAIL_X - GUARD_RAIL_CLEARANCE;
 function hasGuardRail(trackId, side) {
-  return trackId === "serra" || (trackId === "costa" || trackId === "porto") && side < 0;
+  return trackId === "salinas" || trackId === "serra" || (trackId === "costa" || trackId === "porto") && side < 0;
 }
 function roadsideBarrier(trackId, side, z) {
   if (hasGuardRail(trackId, side)) return { limit: GUARD_RAIL_LIMIT, material: "metal" };
@@ -512,7 +635,8 @@ function contactGuardRail(trackId, rider, dt = 0) {
   const x = guardRailPosition(trackId, rider.x, rider.z), penetration = Math.abs(rider.x - x);
   if (!penetration) return false;
   rider.x = x;
-  rider.speed = Math.max(0, rider.speed - penetration * 6 - dt * 12);
+  const drag = trackId === "salinas" ? Math.min(12, rider.speed * 0.25) : 12;
+  rider.speed = Math.max(0, rider.speed - penetration * 6 - dt * drag);
   return true;
 }
 
@@ -1057,9 +1181,15 @@ function performAction(state, rider, action) {
     rider.nitroTime = NITRO_DURATION;
     state.events.push({ type: "nitro", actor: rider.id });
   } else if (action === "horn") {
-    if ((rider.hornCooldown ?? 0) > 0) return;
+    const g = rider.id === "player" ? state.goose : void 0;
+    const calls = g?.calls;
+    if (g) callGoose(g, rider, state.time);
+    if ((rider.hornCooldown ?? 0) > 0 && calls === g?.calls) return;
     rider.hornCooldown = 1;
     state.events.push({ type: "horn", actor: rider.id });
+    if (state.trackId === FAROL.id && rider.id === "player" && atLookout(rider.z) && state.farolSignalAt === void 0) {
+      state.farolSignalAt = state.time;
+    }
   } else if (action === "taunt") sayTaunt(state, rider);
 }
 function impact(state, rider, damage, push) {
@@ -1422,6 +1552,10 @@ function stepRace(state, commands = {}) {
   resolveCollisions(state, oldZ);
   resolvePedestrians(state, oldZ);
   trackRaceFeats(state, beforeFeats, oldOrder, STEP);
+  if (!state.multiplayer) {
+    if (state.goose) chase(state.goose, player, state.time, oldZ.get(player.id), STEP);
+    if (state.salt) crossSalt(state.salt, player, state.time);
+  }
   if (arrestFallenRiders(state)) return;
   if (active.some((r) => r.profile === "player" && r.speed > 49)) state.heat = clamp(state.heat + STEP * 0.37, 0, 100);
   else state.heat = Math.max(0, state.heat - STEP * 0.15);
@@ -1512,17 +1646,18 @@ function cleanActions(value) {
 var import_node_crypto = require("node:crypto");
 
 // src/game/routes.ts
-var RACE_ROUTES = TRACKS.flatMap((track) => CONDITIONS.map((condition) => ({
+var CAREER_ROUTES = CAREER_TRACKS.flatMap((track) => CONDITIONS.map((condition) => ({
   id: `${track.id}:${condition.id}`,
   name: `${track.name} \xB7 ${condition.name}`,
   track,
   condition
 })));
-function raceRoute(trackId, condition) {
-  return RACE_ROUTES.find((r) => r.track.id === trackId && r.condition.id === raceCondition(condition)) ?? RACE_ROUTES[1];
+var RACE_ROUTES = CAREER_ROUTES.filter((r) => TRACKS.includes(r.track));
+function raceRoute(trackId, condition, routes = RACE_ROUTES) {
+  return routes.find((r) => r.track.id === trackId && r.condition.id === raceCondition(condition)) ?? RACE_ROUTES[1];
 }
-function nextRaceRoute(trackId, condition) {
-  return RACE_ROUTES[RACE_ROUTES.indexOf(raceRoute(trackId, condition)) + 1] ?? null;
+function nextRaceRoute(trackId, condition, routes = RACE_ROUTES) {
+  return routes[routes.indexOf(raceRoute(trackId, condition, routes)) + 1] ?? null;
 }
 
 // server/room.ts

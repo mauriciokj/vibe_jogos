@@ -1,6 +1,8 @@
 import { FOREST_TRACK, FOREST_CORNERS, forestElevation } from './forest';
 import { RURAL_CORNERS, ruralElevation } from './rural';
 import { surfaceGrip, surfaceBraking } from './road-profile';
+import { SALINAS, SALT_BENDS, saltElevation } from './salinas';
+import { FAROL, FAROL_CORNERS, farolElevation } from './farol';
 import { PORT_CORNERS } from './port';
 import { plannedCornerHandling } from './equipment';
 import type { Track, RaceCondition } from './types';
@@ -14,13 +16,19 @@ export const TRACKS: Track[] = [
   { id: 'terra', name: 'Terra Brava', region: 'CAMINHOS DO INTERIOR', distance: 7200, difficulty: 'TERRA', prize: 2500, index: 4, level: 1, theme: 'rural', sky: ['#577f91','#dfa385','#f7d5a4'], land: ['#829454','#78874c'], road: ['#b77749','#b27346'], accent: '#efbd80' },
   FOREST_TRACK,
 ];
-export function getTrack(id: string): Track { return TRACKS.find(t => t.id === id) ?? TRACKS[0]; }
+// TRACKS is also the server's allowlist for rooms, account races and ranking.
+export const CAREER_TRACKS = [...TRACKS,FAROL,SALINAS];
+export function getTrack(id: string): Track {
+  return CAREER_TRACKS.find(t => t.id === id) ?? TRACKS[0];
+}
 export function clamp(v: number, min: number, max: number) { return Math.min(max, Math.max(min, v)); }
 export interface Corner { start: number; end: number; bend: number; ramp: number; }
 const cornerCache = new Map<string, Corner[]>();
 export function trackCorners(trackId: string): Corner[] {
   const track = getTrack(trackId), cached = cornerCache.get(track.id);
   if (cached) return cached;
+  if (trackId === SALINAS.id) return SALT_BENDS;
+  if(trackId===FAROL.id)return FAROL_CORNERS;
   if(track.theme==='forest')return FOREST_CORNERS;
   if(track.theme==='port')return PORT_CORNERS;
   if(track.theme==='rural')return RURAL_CORNERS;
@@ -69,6 +77,8 @@ export function upcomingCorner(z: number, trackId: string, handling = 1.1, condi
 }
 export function elevationAt(z: number, trackId: string) {
   const track=getTrack(trackId);
+  if (trackId === SALINAS.id) return saltElevation(z);
+  if(trackId===FAROL.id)return farolElevation(z);
   if(track.theme==='forest')return forestElevation(z);
   if(track.theme==='rural')return ruralElevation(z);
   if(track.theme==='port')return Math.sin(z/900)*2.5+Math.sin(z/260)*.6;

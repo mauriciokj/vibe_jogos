@@ -1,6 +1,6 @@
 {
   "name": "asfalto-bruto",
-  "version": "1.8.1-beta",
+  "version": "1.9.0-beta",
   "private": true,
   "type": "module",
   "scripts": {

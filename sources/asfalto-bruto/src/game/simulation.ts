@@ -1,3 +1,5 @@
+import { callGoose, chase, crossSalt } from './road-events';
+import { FAROL, atLookout } from './farol';
 import { forestTraffic, forestObstacles, forestEvent, forestTrafficX, forestMudAt } from './forest';
 import { beginRecovery, advanceRecovery, advanceAbandonedBike, recoveryCommand, hitPedestrian } from './recovery';
 import { roadHalf, roadLanes, lateralLimit, surfaceGrip, surfaceBraking, surfaceDrag, trafficShape } from './road-profile';
@@ -149,8 +151,14 @@ export function performAction(state: RaceState, rider: Rider, action: RiderActio
     rider.nitro!--;rider.nitroUsed=(rider.nitroUsed ?? 0)+1;rider.nitroTime=NITRO_DURATION;
     state.events.push({type:'nitro',actor:rider.id});
   } else if(action==='horn') {
-    if((rider.hornCooldown ?? 0)>0)return;
+    const g = rider.id==='player' ? state.goose : undefined;
+    const calls = g?.calls;
+    if(g) callGoose(g,rider,state.time);
+    if((rider.hornCooldown ?? 0)>0 && calls===g?.calls)return;
     rider.hornCooldown=1;state.events.push({type:'horn',actor:rider.id});
+    if (state.trackId === FAROL.id && rider.id === 'player' && atLookout(rider.z) && state.farolSignalAt === undefined) {
+      state.farolSignalAt = state.time;
+    }
   } else if(action==='taunt')sayTaunt(state,rider);
 }
 
@@ -481,6 +489,10 @@ export function stepRace(state: RaceState, commands: Record<string, Command> = {
   for (const o of state.obstacles)if(o.motion)o.x=obstacleX(o,state.time);
   resolveAttacks(state); resolveCollisions(state,oldZ); resolvePedestrians(state,oldZ);
   trackRaceFeats(state,beforeFeats,oldOrder,STEP);
+  if (!state.multiplayer) {
+    if(state.goose) chase(state.goose,player,state.time,oldZ.get(player.id)!,STEP);
+    if(state.salt) crossSalt(state.salt,player,state.time);
+  }
   if (arrestFallenRiders(state)) return;
   if (active.some(r => r.profile === 'player' && r.speed > 49)) state.heat = clamp(state.heat+STEP*.37,0,100);
   else state.heat = Math.max(0,state.heat-STEP*.15);

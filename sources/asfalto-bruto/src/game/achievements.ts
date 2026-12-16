@@ -1,5 +1,5 @@
 import { MOTORBIKES, BICYCLE_ID } from './bikes';
-import { TRACKS } from './content';
+import { TRACKS, CAREER_TRACKS } from './content';
 import { CONDITIONS, recordKey } from './conditions';
 import type { RaceState, SaveData } from './types';
 
@@ -22,7 +22,7 @@ export const ACHIEVEMENTS = [
  {id:'rain-win',name:'Rei da chuva',description:'Vencer uma corrida na chuva.'},
  {id:'night-win',name:'Coruja do asfalto',description:'Vencer uma corrida à noite.'},
  {id:'all-weather',name:'Em qualquer condição',description:'Vencer na mesma pista de dia, ao entardecer, à noite e na chuva.'},
- {id:'all-tracks',name:'Passaporte carimbado',description:'Terminar uma corrida em todas as pistas.'},
+ {id:'all-tracks',name:'Passaporte carimbado',description:'Terminar uma corrida em cada uma das seis pistas originais.'},
  {id:'knee-curve',name:'Joelho de aço',description:'Completar uma curva usando o joelho apoiado, sem cair ou sair da pista.'},
  {id:'three-jumps',name:'Sem tocar o chão',description:'Saltar sobre três carros diferentes na mesma corrida.',secret:true},
  {id:'bicycle-finish',name:'Na força da perna',description:'Terminar uma corrida usando a Magrela.',secret:true},
@@ -33,11 +33,11 @@ export const ACHIEVEMENTS = [
 export type AchievementId=typeof ACHIEVEMENTS[number]['id'];
 export interface AchievementProgress {unlocked:AchievementId[];winStreak:number;finishedTracks:string[];conditionWins:string[];}
 export type AchievementMode='solo'|'multi'|'championship';
-const routes=TRACKS.flatMap(t=>CONDITIONS.map(c=>recordKey(t.id,c.id)));
+const routes=CAREER_TRACKS.flatMap(t=>CONDITIONS.map(c=>recordKey(t.id,c.id)));
 const strings=(value:unknown,allowed:readonly string[])=>Array.isArray(value)?allowed.filter(id=>value.includes(id)):[];
 export function normalizeAchievements(value:unknown):AchievementProgress {
  const v=value as Partial<AchievementProgress>|null;
- return {unlocked:strings(v?.unlocked,ACHIEVEMENTS.map(a=>a.id)) as AchievementId[],winStreak:Number.isInteger(v?.winStreak)?Math.max(0,Math.min(3,v!.winStreak!)):0,finishedTracks:strings(v?.finishedTracks,TRACKS.map(t=>t.id)),conditionWins:strings(v?.conditionWins,routes)};
+ return {unlocked:strings(v?.unlocked,ACHIEVEMENTS.map(a=>a.id)) as AchievementId[],winStreak:Number.isInteger(v?.winStreak)?Math.max(0,Math.min(3,v!.winStreak!)):0,finishedTracks:strings(v?.finishedTracks,CAREER_TRACKS.map(t=>t.id)),conditionWins:strings(v?.conditionWins,routes)};
 }
 function grant(save:SaveData,ids:AchievementId[]){
  const a=save.achievements ??=normalizeAchievements(null),added=ids.filter((id,i)=>ids.indexOf(id)===i&&!a.unlocked.includes(id));
@@ -47,23 +47,23 @@ function grant(save:SaveData,ids:AchievementId[]){
 // history or win sequence; accounts never import this data from a browser.
 export function reconcileAchievements(save:SaveData){
  const a=save.achievements ??=normalizeAchievements(null),ids:AchievementId[]=[];
- for(const t of TRACKS)for(const c of CONDITIONS){const key=recordKey(t.id,c.id),r=save.records[key];if(!r)continue;
+ for(const t of CAREER_TRACKS)for(const c of CONDITIONS){const key=recordKey(t.id,c.id),r=save.records[key];if(!r)continue;
   if(!a.finishedTracks.includes(t.id))a.finishedTracks.push(t.id);
   if(r.place===1 && !a.conditionWins.includes(key))a.conditionWins.push(key);
  }
  if(save.owned.includes(BICYCLE_ID))ids.push('on-foot');
  if(MOTORBIKES.every(b=>save.owned.includes(b.id)))ids.push('garage');
  if(a.winStreak>=3)ids.push('streak');
- if(a.finishedTracks.length===TRACKS.length)ids.push('all-tracks');
- if(TRACKS.some(t=>CONDITIONS.every(c=>a.conditionWins.includes(recordKey(t.id,c.id)))))ids.push('all-weather');
- if(TRACKS.some(t=>a.conditionWins.includes(recordKey(t.id,'rain'))))ids.push('rain-win');
- if(TRACKS.some(t=>a.conditionWins.includes(recordKey(t.id,'night'))))ids.push('night-win');
+ if(TRACKS.every(t=>a.finishedTracks.includes(t.id)))ids.push('all-tracks');
+ if(CAREER_TRACKS.some(t=>CONDITIONS.every(c=>a.conditionWins.includes(recordKey(t.id,c.id)))))ids.push('all-weather');
+ if(CAREER_TRACKS.some(t=>a.conditionWins.includes(recordKey(t.id,'rain'))))ids.push('rain-win');
+ if(CAREER_TRACKS.some(t=>a.conditionWins.includes(recordKey(t.id,'night'))))ids.push('night-win');
  const champ=save.championship,heats=[...(champ?.history.flatMap(s=>s.heats) ?? []),...(champ?.heats ?? [])];
  const won=(h:typeof heats[number])=>h.reason==='finish'&&h.finishes.some(f=>f.id==='player'&&f.place===1);
  if(heats.some(won))ids.push('champ-win');
  if(champ?.history.some(s=>s.heats.length===4&&s.heats.every(won)))ids.push('perfect-stage');
  if(champ?.status==='complete'&&champ.history.some(s=>s.stage===(champ.stages ?? TRACKS.length)-1&&s.place===1))ids.push('champion');
- a.finishedTracks=TRACKS.map(t=>t.id).filter(id=>a.finishedTracks.includes(id));
+ a.finishedTracks=CAREER_TRACKS.map(t=>t.id).filter(id=>a.finishedTracks.includes(id));
  a.conditionWins=routes.filter(id=>a.conditionWins.includes(id));
  return grant(save,ids);
 }
@@ -103,8 +103,8 @@ export function awardRaceAchievements(save:SaveData,state:RaceState,id:string,mo
 }
 export function achievementProgress(save:SaveData,id:AchievementId){
  const a=save.achievements;
- if(id==='all-tracks')return `${a?.finishedTracks.length ?? 0} / ${TRACKS.length} pistas`;
- if(id==='all-weather')return `${Math.max(0,...TRACKS.map(t=>CONDITIONS.filter(c=>a?.conditionWins.includes(recordKey(t.id,c.id))).length))} / 4 condições`;
+ if(id==='all-tracks')return `${TRACKS.filter(t=>a?.finishedTracks.includes(t.id)).length} / ${TRACKS.length} pistas`;
+ if(id==='all-weather')return `${Math.max(0,...CAREER_TRACKS.map(t=>CONDITIONS.filter(c=>a?.conditionWins.includes(recordKey(t.id,c.id))).length))} / 4 condições`;
  if(id==='streak')return `${a?.winStreak ?? 0} / 3 vitórias`;
  if(id==='garage')return `${MOTORBIKES.filter(b=>save.owned.includes(b.id)).length} / ${MOTORBIKES.length} motos`;
  return '';

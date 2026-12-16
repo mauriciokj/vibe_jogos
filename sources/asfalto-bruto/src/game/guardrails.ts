@@ -7,7 +7,7 @@ export const GUARD_RAIL_X = 7.75;
 export const GUARD_RAIL_CLEARANCE = .75;
 export const GUARD_RAIL_LIMIT = GUARD_RAIL_X - GUARD_RAIL_CLEARANCE;
 export function hasGuardRail(trackId: string, side: number) {
-  return trackId==='serra' || (trackId==='costa' || trackId==='porto') && side<0;
+  return trackId==='salinas' || trackId==='serra' || (trackId==='costa' || trackId==='porto') && side<0;
 }
 export function roadsideBarrier(trackId: string, side: number, z: number) {
   if(hasGuardRail(trackId,side))return {limit:GUARD_RAIL_LIMIT,material:'metal' as const};
@@ -24,6 +24,7 @@ export function contactGuardRail(trackId: string, rider: Rider, dt=0) {
   rider.x=x;
   // Scraping dissipates speed while holding into the rail. Steering away is free.
   // Lateral pushes also lose speed, without extra health damage or a forced fall.
-  rider.speed=Math.max(0,rider.speed-penetration*6-dt*12);
+  const drag = trackId==='salinas' ? Math.min(12, rider.speed*.25) : 12;
+  rider.speed=Math.max(0,rider.speed-penetration*6-dt*drag);
   return true;
 }

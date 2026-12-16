@@ -1,3 +1,6 @@
+import { saltSky, saltPonds, saltReflection, saltScenery } from './salinas-art';
+import { FAROL, GALLERY, LOOKOUT } from './farol';
+import { drawBeacon, drawGalleryBay, drawLookoutSign } from './farol-art';
 import { forestRoad, forestCover, forestMudStrip, FOREST_NARROWS, FOREST_MUD, FOREST_HAIRPIN, FOREST_WILDLIFE } from './forest';
 import { forestSprite, forestHorizon, monkeySprite, forestCanopySprite, forestPropSprite, forestSignSprite, forestAnimalSprite, type ForestProp } from './forest-art';
 import { RaceCamera, type CameraPose } from './race-camera';
@@ -108,6 +111,7 @@ export class Renderer {
       for(let x=w;x>=-24;x-=24)cloud.push(x,h*(.1+layer*.065)+Math.sin(x*.006+layer*2)*h*.025+Math.sin(x*.017+layer)*h*.014);
       this.polygon(cloud,layer?'#314a5724':'#20394635');
     }
+    if (track.theme === 'salinas') { saltSky(c,w,h,horizon,parallax); return; }
     if(track.theme==='forest'){forestHorizon(c,w,h,horizon,parallax,condition);return;}
     if(track.theme==='port'){portHorizon(c,w,h,horizon,parallax,condition);return;}
     const mountains=condition==='night'?['#293952','#304559','#375559']:condition==='rain'?['#6b828e','#5e7884','#58777a']:condition==='day'?['#84acb7','#6b9b9b',track.theme==='desert'?'#b48b70':'#527e72']:['#827c97','#73768b',track.theme==='desert'?'#aa796f':'#667e7f'];
@@ -133,10 +137,16 @@ export class Renderer {
       c.restore();
     }
     if (track.theme === 'coast') {
-      c.fillStyle = sea.water; c.fillRect(0, horizon, w * .62, h * .21);
+      // The horizon is visible beyond the projected road on descents.
+      // Cover the entire bay. The beach follows the road geometry below.
+      c.fillStyle = sea.water; c.fillRect(0, horizon, w, h - horizon);
       c.fillStyle = sea.foam;
-      for (let y = horizon + 4; y < h * .55; y += 9) { c.fillRect(0, y, w * (.44 + Math.sin(y * .03 + state.time*.3) * .06), 1); }
-      c.fillStyle = sea.sand; c.fillRect(0, h * .53, w * .65, h * .15);
+      for (let i = 0; i < 38; i++) {
+        const x = visualHash(i * 11) * w, y = horizon + 2 + visualHash(i * 17) * h * .045;
+        const glint = this.reducedMotion ? 1 : 1 + .25 * Math.sin(i + state.time);
+        c.fillRect(x, y, (4 + visualHash(i * 7) * 36) * glint, 1);
+      }
+      if(track.id===FAROL.id)drawBeacon(c,w,h,horizon,parallax,z,state,this.reducedMotion);
     }
   }
   private buildRoad(state: RaceState) {
@@ -196,6 +206,7 @@ export class Renderer {
       const aw = half * a.scale, bw = roadHalf(state.trackId,b.z) * b.scale;
       c.save(); c.beginPath(); c.rect(0, 0, w, a.clip); c.clip();
       this.polygon([0, a.y, w, a.y, w, b.y, 0, b.y], track.land[alt ? 0 : 1]);
+      if (track.theme === 'salinas') saltPonds(c,a,b);
       if(rural && a.y-b.y>1.2)for(const side of [-1,1])for(let field=0;field<3;field++){
         const l=side*(12+field*8),r=side*(15+field*8);
         this.polygon([a.x+l*a.scale,a.y,a.x+r*a.scale,a.y,b.x+r*b.scale,b.y,b.x+l*b.scale,b.y],condition==='night'?'#303e3528':'#435a3120');
@@ -276,6 +287,7 @@ export class Renderer {
           c.strokeStyle=condition==='night'?'#677c50':'#a7a458';c.lineWidth=Math.max(.7,a.scale*.045);c.beginPath();c.moveTo(topA,a.y-ah*a.scale);c.lineTo(topB,b.y-bh*b.scale);c.stroke();
         }
       }
+      if (track.theme === 'salinas') saltReflection(c,a,b);
       if(!rural)for (const sign of [-1, 1]) {
         const curbA = aw * sign, curbB = bw * sign;
         this.polygon([a.x + curbA * 1.02,a.y,a.x + curbA * 1.065,a.y,b.x + curbB * 1.065,b.y,b.x + curbB * 1.02,b.y], track.theme==='port'?(stripe?'#d9b264':'#344951'):stripe ? '#dbd2b6' : '#b97864');
@@ -288,13 +300,17 @@ export class Renderer {
           this.polygon([a.x+(laneA-.055)*a.scale,a.y,a.x+(laneA+.055)*a.scale,a.y,b.x+(laneB+.055)*b.scale,b.y,b.x+(laneB-.055)*b.scale,b.y],'#d8d2bb');
         }
       }
+      if (track.id === FAROL.id && a.z >= GALLERY.start && a.z < GALLERY.end) {
+        this.polygon([a.x-aw,a.y,a.x+aw,a.y,b.x+bw,b.y,b.x-bw,b.y], '#1a283744');
+      }
       if(forest && forestCover(a.z)>.01) {
         const shade=forestCover(a.z)*(.13+(Math.floor(a.z/12)%3===0?.06:0));
         this.polygon([0,a.y,w,a.y,w,b.y,0,b.y],`rgba(10,30,22,${shade})`);
       }
       if (a.z - this.player(state).z > 140) {
         c.fillStyle = `rgba(${condition==='night'?'34,57,76':condition==='rain'?'130,154,164':condition==='day'?'185,218,220':'203,183,165'},${clamp((a.z - this.player(state).z - 140) / 1600, 0, .35)})`;
-        c.fillRect(0, b.y, w, a.y - b.y + .1);
+        // Overlapping hundreds of subpixel strips paints a bright bar across the sea.
+        c.fillRect(0, b.y, w, a.y - b.y + (track.theme === 'coast' ? 0 : .1));
       }
       if (Math.abs(a.z - track.distance) < 1.6) {
         for (let col = 0; col < 18; col++) for (let row = 0; row < 2; row++) {
@@ -320,6 +336,18 @@ export class Renderer {
     return { x: road + lateral * scale, y: this.camera.horizon - (elevationAt(z, this.camera.trackId) - this.camera.y) * scale, scale, road, clip: a.clip };
   }
   private scenery(state: RaceState, track: Track, z: number, i: number) {
+    if (track.theme === 'salinas') {
+      if (i%3!==1 && i%5!==1) return;
+      const p = this.project(z, (i%2 ? -1 : 1) * (i%5===1 ? 23 : 30));
+      if (!p || p.scale<.48 || p.y>p.clip+10 || p.x<-p.scale*15 || p.x>this.w+p.scale*15) return;
+      this.ctx.save();
+      this.ctx.translate(p.x,p.y);
+      this.ctx.scale(p.scale,p.scale);
+      saltScenery(this.ctx,i,this.reducedMotion ? 0 : state.time);
+      this.ctx.restore();
+      return;
+    }
+    if (track.id === FAROL.id && z >= GALLERY.start - 8 && z <= GALLERY.end + 8) return;
     if(track.theme==='forest') {
       const c=this.ctx,condition=raceCondition(state.condition),half=forestRoad(z).half,cover=forestCover(z);
       for(const layer of [1,0])for(const side of [-1,1]) {
@@ -358,6 +386,8 @@ export class Renderer {
       c.drawImage(portSprite(kind,raceCondition(state.condition),i),p.x-p.scale*width/2,p.y-p.scale*height,p.scale*width,p.scale*height);c.restore();return;
     }
     const side = i % 2 ? 1 : -1;
+    // Leave only low roadside vegetation between the rider and the beacon.
+    if (track.id === FAROL.id && side < 0) return;
     const lateral = side * (9.2 + visualHash(i * 13) * 5);
     const p = this.project(z, lateral);
     if (!p || p.y > p.clip + 20 || p.y < 0 || p.scale < .16) return;
@@ -410,7 +440,7 @@ export class Renderer {
     }
     // Crop the transparent sprite padding: these are full-sized roadside shrubs,
     // close enough to cross the edge of the view as the player passes them.
-    if(state.trackId!=='porto' && state.trackId!=='mata')for (let i = Math.floor(pz / 8) + 55; i >= Math.floor((pz - 12) / 8); i--) {
+    if(state.trackId!=='porto' && state.trackId!=='mata' && state.trackId!=='salinas')for (let i = Math.floor(pz / 8) + 55; i >= Math.floor((pz - 12) / 8); i--) {
       for (const side of [-1, 1]) {
         if(state.trackId==='terra' && bankStrength(i*8+4,side)>0)continue;
         const p = this.project(i*8+4,side*(roadHalf(state.trackId,i*8+4)+1.1+visualHash(i*71+side)*2.5));
@@ -698,6 +728,19 @@ export class Renderer {
     this.road(state, track); this.roadside(state);
     this.speedFlow(state, menu);
     const entities: { z: number; draw: () => void }[] = [];
+    if (track.id === FAROL.id) {
+      entities.push({ z: LOOKOUT.start, draw: () => {
+        const point = this.project(LOOKOUT.start, 10);
+        if (point && point.y <= point.clip + 4) drawLookoutSign(c, point, this.w);
+      } });
+      for (let z = GALLERY.start; z < GALLERY.end; z += 8) {
+        if (z + 8 <= this.camera.z + 1.1 || z > this.camera.z + 1200) continue;
+        entities.push({ z, draw: () => {
+          const near = this.project(Math.max(z, this.camera.z + 1.1), 0), far = this.project(z + 8, 0);
+          if (near && far) drawGalleryBay(c, near, far, this.w);
+        } });
+      }
+    }
     const spacing=state.trackId==='mata'?18:28,first=Math.floor(this.camera.z/spacing);
     for(let i=first;i<first+Math.ceil(1540/spacing);i++)if(Math.abs(i*spacing+12-track.distance)>65)entities.push({z:i*spacing+12,draw:()=>this.scenery(state,track,i*spacing+12,i)});
     if(state.trackId==='mata'){

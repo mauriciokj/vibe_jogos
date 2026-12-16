@@ -2,7 +2,12 @@ import './releases.css';
 import { GAME_VERSION } from './version';
 export { GAME_VERSION } from './version';
 export const RELEASES=[
-  {version:GAME_VERSION,date:'04/10/2026',title:'Sua garagem na sala online',changes:[
+  {version:GAME_VERSION,date:'16/12/2026',title:'Da serra às salinas',changes:[
+    'Treine na Serra do Farol e nas Salinas do Espelho em quatro condições. Use os atalhos 07 e 08 no menu.',
+    'Na carreira de convidado, fique entre os cinco primeiros na Mata Fechada para liberar a Serra. Repita o feito na Serra para abrir as Salinas.',
+    'O campeonato local ganhou duas etapas. Quem já tinha o título pode escolher continuar. As novas pistas ficam em treino livre para contas conectadas.'
+  ]},
+  {version:'1.8.1-beta',date:'04/10/2026',title:'Sua garagem na sala online',changes:[
     'Ao criar uma sala, marque Somente motos da garagem para cada pessoa correr apenas com modelos que possui.',
     'A regra aparece na busca pública e no lobby e permanece nas próximas corridas e reconexões.',
     'A opção vem desmarcada. As motos continuam com atributos de fábrica, sem melhorias da campanha.'

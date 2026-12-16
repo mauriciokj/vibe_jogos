@@ -110,12 +110,14 @@ export class GameAudio {
       const step=Math.floor(f.cycle/2);if(step!==this.recoveryStep){this.recoveryStep=step;this.noise(.045,track==='terra'?.04:.025);this.tone(step%2?92:76,.045,.025,'triangle');}
     }
   }
-  tone(frequency: number, duration: number, volume = .2, type: OscillatorType = 'square') {
+  tone(frequency: number, duration: number, volume = .2, type: OscillatorType = 'square', delay=0, endFrequency?:number) {
     const ctx = this.context; if (!ctx || !this.master || this.muted) return;
     const osc = ctx.createOscillator(), gain = ctx.createGain();
-    osc.type = type; osc.frequency.setValueAtTime(frequency, ctx.currentTime); gain.gain.setValueAtTime(volume, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + duration);
-    osc.connect(gain); gain.connect(this.master); osc.start(); osc.stop(ctx.currentTime + duration);
+    const at=ctx.currentTime+delay;
+    osc.type = type; osc.frequency.setValueAtTime(frequency, at); gain.gain.setValueAtTime(volume, at);
+    if(endFrequency)osc.frequency.exponentialRampToValueAtTime(endFrequency,at+duration);
+    gain.gain.exponentialRampToValueAtTime(.001, at + duration);
+    osc.connect(gain); gain.connect(this.master); osc.start(at); osc.stop(at + duration);
   }
   private metalImpact(strength = 1, pitch = 1) {
     const ctx=this.context;if(!ctx || !this.master || this.muted)return;

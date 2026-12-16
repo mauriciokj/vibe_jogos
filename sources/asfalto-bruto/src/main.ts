@@ -2,7 +2,10 @@ import './recovery.css';
 import { releaseUI } from './releases';
 import { raceOutcome } from './game/race-outcome';
 import { ARREST_SECONDS, arrestScene } from './game/arrest';
-import { newChampionship, championshipRoute, championshipGarageOpen, championshipBikeState, championshipStandings, startChampionshipRace, nextChampionshipStage, checkpointChampionship, finishChampionshipSimulation, recordChampionshipHeat } from './game/championship';
+import './career.css';
+import { drawRoadEvents, roadHint, roadSummary, soundRoadEvents } from './road-events-ui';
+import { enableRoadEvents } from './game/road-events';
+import { extendLocalChampionship, newLocalChampionship, championshipRoute, championshipGarageOpen, championshipBikeState, championshipStandings, startChampionshipRace, nextChampionshipStage, checkpointChampionship, finishChampionshipSimulation, recordChampionshipHeat } from './game/championship';
 import { championshipMarkup } from './championship-ui';
 import { pendingResults, queueResult, removeResult } from './account/pending-results';
 import { AccountClient, SoloRecorder, ApiError } from './account/client';
@@ -41,8 +44,8 @@ import { PublicRoomBrowser } from './multiplayer/discovery';
 import type { RoomView } from './multiplayer/protocol';
 import { settleGuestOnlineResult } from './game/save';
 import { EMPTY_COMMAND } from './game/types';
-import { BIKES, clamp, clockString, cornerForces, cornerPace, curveAt, upcomingCorner, getBike, handlingLabel, zeroToHundred, getTrack, money, TRACKS } from './game/content';
-import { RACE_ROUTES, raceRoute, routeFromId, nextRaceRoute } from './game/routes';
+import { BIKES, clamp, clockString, cornerForces, cornerPace, curveAt, upcomingCorner, getBike, handlingLabel, zeroToHundred, getTrack, money, TRACKS, CAREER_TRACKS } from './game/content';
+import { CAREER_ROUTES, RACE_ROUTES, raceRoute, routeFromId, nextRaceRoute } from './game/routes';
 import { conditionName, raceCondition, recordKey, scenicAppearance } from './game/conditions';
 import { raceAwareness } from './game/awareness';
 import { GameAudio, jumpSoundMaterial, jumpSoundKey, guardRailSoundSide } from './game/audio';
@@ -79,7 +82,7 @@ root.innerHTML = `
         <div class="menu-meta"><div class="menu-profile"><div class="bike-line"><span>NA SUA GARAGEM</span><b id="current-bike"></b><button id="change-bike">TROCAR ↗</button></div>
         </div><div class="menu-awards"><button id="championship-btn" aria-label="Campeonato, 6 etapas e 24 corridas"><span id="champ-card-state" class="champ-card-state" hidden></span><span class="champ-card-arrow" aria-hidden="true">↗</span>${icons.trophy}<strong>CAMPEONATO</strong><span class="champ-card-detail">6 ETAPAS · 24 CORRIDAS</span></button><button id="achievements-btn" aria-label="Ver conquistas">${medalIcon}<strong>CONQUISTAS</strong><small id="achievement-count">0 / 25</small></button></div></div>
       </div>
-      <div class="route-select"><div class="route-heading"><div><span>ESCOLHA A PISTA</span><span id="route-count"></span></div><div class="route-navigation"><button id="routes-prev" aria-label="Ver pistas anteriores" aria-controls="routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button><button id="routes-next" aria-label="Ver próximas pistas" aria-controls="routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button></div></div><div class="routes" id="routes" role="group" aria-label="Pistas disponíveis"></div><p class="route-detail" id="route-detail"></p></div>
+      <div class="route-select"><div class="route-heading"><div><span>ESCOLHA A PISTA</span><span id="route-count"></span></div><div class="route-navigation"><button class="shortcut" data-shortcut="farol" aria-label="Selecionar Serra do Farol"><span>07</span> FAROL</button><button class="shortcut" data-shortcut="salinas" aria-label="Selecionar Salinas do Espelho"><span>08</span> SALINAS</button><button id="routes-prev" aria-label="Ver pistas anteriores" aria-controls="routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button><button id="routes-next" aria-label="Ver próximas pistas" aria-controls="routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button></div></div><div class="routes" id="routes" role="group" aria-label="Pistas disponíveis"></div><p class="route-detail" id="route-detail"></p></div>
       <footer class="bottomline"><div id="visitor-count" class="visitor-count" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v3"/></svg><div><strong data-visitor-message></strong><small data-visitor-since></small></div></div><span><i class="live-dot"></i> PRONTO PARA A LARGADA</span></footer>
     </section>
     <section id="finish-scene" hidden aria-label="Comemoração na chegada"><div class="finish-heading"><span id="finish-place"></span><strong id="finish-winner"></strong></div><button id="finish-skip" class="secondary">VER RESULTADO ↗</button></section>
@@ -99,7 +102,7 @@ root.innerHTML = `
         <div class="hud-track"><h2 id="race-track">COSTA DO SOL</h2><div class="eyebrow" id="race-region">RODOVIA LITORÂNEA</div></div>
         <div class="online-hud" id="online-hud" hidden></div>
       </div>
-      <div class="rival-list" id="rival-list"></div><div class="race-message" id="race-message" aria-live="polite"></div>
+      <button id="road-hint" hidden disabled></button><div class="rival-list" id="rival-list"></div><div class="race-message" id="race-message" aria-live="polite"></div>
       <div class="countdown" id="countdown"><strong id="count-number">3</strong><span id="count-instruction">PREPARE-SE · SEGURE W OU ↑</span></div>
       <div id="recovery-guide" hidden></div><div class="crash-overlay" id="crash" hidden><strong>LEVANTA E VAI.</strong><small id="crash-time">VOLTANDO À PISTA...</small></div>
       <div class="race-bottom"><div class="vitals"><div class="meter-label"><span>PILOTO</span><b id="health-value">100%</b></div><div class="meter-track"><i id="health-bar"></i></div><div class="meter-label"><span>MOTO</span><b id="integrity-value">100%</b></div><div class="meter-track bike"><i id="integrity-bar"></i></div><div class="weapon"><span class="weapon-icon">╱</span><span id="weapon-label">BASTÃO</span><kbd>L</kbd><small>J SOCO · K CHUTE</small></div><div class="equipment-hud"><span id="knee-indicator"></span><span id="nitro-indicator"></span><span id="wheelie-indicator"></span></div></div>
@@ -146,7 +149,7 @@ const renderer = new Renderer($<HTMLCanvasElement>('game'));
 const instruments = new RaceInstruments($<HTMLCanvasElement>('rear-view'),$<HTMLCanvasElement>('race-map'));
 const audio = new GameAudio();
 const accounts = new AccountClient(next=>{
-  save=structuredClone(next);selectedTrack=save.raceTrackId ?? 'costa';selectedCondition=raceCondition(save.raceCondition);
+  save=structuredClone(next);if(!startingRace){selectedTrack=save.raceTrackId ?? 'costa';selectedCondition=raceCondition(save.raceCondition);}
   syncSound();renderMenu();if(screen==='menu'&&!startingRace)makeAttract();
 },()=>screen==='menu' && !online.active && !startingRace && !document.querySelector('dialog[open]:not(#account-modal)'));
 let save = accounts.initialSave();
@@ -164,6 +167,9 @@ let resultPayout: RacePayout | null = null;
 let paused = false;
 let onlineMode = false;
 let preparingOnline = false;
+let practiceMode=false;
+const practiceOnly=(id:string)=>getTrack(id).index>=TRACKS.length && (!!accounts.cache || getTrack(id).index>save.unlocked);
+const soloRoutes=()=>accounts.cache?RACE_ROUTES:CAREER_ROUTES;
 let championshipMode=false,champSettling=false,champGarageReturn=false,champCheckpointAt=0;
 let lowIntegrityWarned=false;
 let onlineRaceStarted = false;
@@ -191,7 +197,7 @@ let achievementRoom:RoomView|null=null,achievementRiderId='';
 function bankGuestOnlineAchievements(){const last=achievementRoom;achievementRoom=null;if(accounts.cache||settled||!last?.race||!last.race.multiplayer)return;const s=structuredClone(last.race),r=s.riders.find(r=>r.id===achievementRiderId);if(!r)return;if(!s.multiplayer!.results[r.id])finishRider(s,r,'left');settleGuestOnlineResult(save,s,r.id,last.members.find(m=>m.id===r.id)?.entryId ?? r.id);saveNow();}
 function showAchievements(){ $('achievements-modal').innerHTML=achievementsMarkup(save,achievementFilter);if(!$<HTMLDialogElement>('achievements-modal').open)$<HTMLDialogElement>('achievements-modal').showModal(); }
 function showAchievementRewards(ids:import('./game/achievements').AchievementId[]=[]){const html=achievementRewardMarkup(ids);if(html&&!$('result-modal').querySelector('.achievement-rewards'))$('result-modal').insertAdjacentHTML('beforeend',html);}
-function bankGuestAchievements(){if(!onlineMode&&!race.multiplayer&&!accounts.cache&&!settled&&screen==='race'&&race.mode==='racing'){finishRider(race,localRider(),'left');save.cash+=racePayout(race.trackId,race.result!).total;awardRaceAchievements(save,race,localId(),championshipMode?'championship':'solo');settled=true;saveNow();}}
+function bankGuestAchievements(){if(!practiceMode&&!onlineMode&&!race.multiplayer&&!accounts.cache&&!settled&&screen==='race'&&race.mode==='racing'){finishRider(race,localRider(),'left');save.cash+=racePayout(race.trackId,race.result!).total;awardRaceAchievements(save,race,localId(),championshipMode?'championship':'solo');settled=true;saveNow();}}
 const displayCache: Record<string, string> = {};
 let lastStandingsTick = -Infinity, lastStandingsPlace = 0;
 const setText = (id: string, value: string) => { if (displayCache[id] !== value) { $(id).textContent = value; displayCache[id] = value; } };
@@ -466,21 +472,27 @@ function renderMenu() {
   if($<HTMLDialogElement>('achievements-modal').open)$('achievements-modal').innerHTML=achievementsMarkup(save,achievementFilter);
   const championship=save.championship;
   const continuing=championship && !['eliminated','complete'].includes(championship.status);
+  const stages=championship?.stages ?? (accounts.cache?TRACKS:CAREER_TRACKS).length;
+  $('championship-btn').querySelector('.champ-card-detail')!.textContent=stages+' ETAPAS · '+(stages*4)+' CORRIDAS';
   $('champ-card-state').hidden=!continuing;
-  setText('champ-card-state',continuing?`RETOMAR · ${championship.stage+1} / ${TRACKS.length}`:'');
-  $('championship-btn').setAttribute('aria-label',continuing?`Continuar campeonato, etapa ${championship.stage+1} de ${TRACKS.length}`:'Campeonato, 6 etapas e 24 corridas');
-  const selected=raceRoute(selectedTrack,selectedCondition),best=save.records[recordKey(selectedTrack,selectedCondition)];
-  $('route-detail').textContent=`${selected.name} — ${selected.condition.description}`+(best ? ` · RECORDE ${clockString(best.time)}` : '');
+  setText('champ-card-state',continuing?`RETOMAR · ${championship.stage+1} / ${stages}`:'');
+  $('championship-btn').setAttribute('aria-label',continuing?`Continuar campeonato, etapa ${championship.stage+1} de ${stages}`:`Campeonato, ${stages} etapas e ${stages*4} corridas`);
+  const selected=raceRoute(selectedTrack,selectedCondition,CAREER_ROUTES),best=save.records[recordKey(selectedTrack,selectedCondition)];
+  const practice=practiceOnly(selectedTrack);
+  $('start-btn').innerHTML=(practice?'TREINAR':'JOGAR SOZINHO')+' '+icons.arrow;
+  document.querySelectorAll<HTMLButtonElement>('[data-shortcut]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shortcut===selectedTrack)));
+  const info=practice?(accounts.cache?'Treino local · sem ranking ou prêmios':'Prêmios após top 5 em '+CAREER_TRACKS[selected.track.index-1].name):selected.condition.description;
+  $('route-detail').textContent=(practice?info:`${selected.name} — ${info}`)+(best ? ` · RECORDE ${clockString(best.time)}` : '');
   $('route-detail').title=$('route-detail').textContent!;
   $('wallet').textContent=money(save.cash);
   $('current-bike').textContent=getBike(save.bikeId).name;
-  $('route-count').textContent=`${String(RACE_ROUTES.indexOf(selected)+1).padStart(2,'0')} / ${RACE_ROUTES.length} PISTAS`;
+  $('route-count').textContent=`${String(CAREER_ROUTES.indexOf(selected)+1).padStart(2,'0')} / ${CAREER_ROUTES.length} ROTAS`;
   const focused=(document.activeElement as HTMLElement)?.dataset.route;
   const list=$('routes'),left=list.scrollLeft;
-  list.innerHTML=RACE_ROUTES.map((r,i)=>{
-    const locked=r.track.index>save.unlocked,active=r.id===selected.id;
+  list.innerHTML=CAREER_ROUTES.map((r,i)=>{
+    const training=practiceOnly(r.track.id),locked=!training && r.track.index>save.unlocked,active=r.id===selected.id;
     const tint={day:'#376875',sunset:'#765545',night:'#263c5a',rain:'#455a63'}[r.condition.id];
-    return `<button class="route ${active?'selected':''}" style="--route-tint:${tint}" data-route="${r.id}" data-track="${r.track.id}" data-condition="${r.condition.id}" ${locked?'disabled':''} aria-pressed="${active}" aria-label="${r.name}${locked?', termine a pista anterior entre os 5 primeiros para liberar':''}"><span class="route-top"><span>${String(i+1).padStart(2,'0')} / ${locked?'BLOQUEADA':r.track.difficulty}</span>${locked?icons.lock:'<span>↗</span>'}</span><strong>${r.track.name}</strong><span class="route-condition"><span aria-hidden="true">${r.condition.icon}</span>${r.condition.name}</span><small>${locked?'TOP 5 NA PISTA ANTERIOR':`${(r.track.distance/1000).toFixed(1)} KM · PRÊMIO ${money(r.track.prize)}`}</small></button>`;
+    return `<button class="route ${active?'selected':''}" style="--route-tint:${tint}" data-route="${r.id}" data-track="${r.track.id}" data-condition="${r.condition.id}" ${locked?'disabled':''} aria-pressed="${active}" aria-label="${r.name}${locked?', termine a pista anterior entre os 5 primeiros para liberar':''}"><span class="route-top"><span>${String(i+1).padStart(2,'0')} / ${locked?'BLOQUEADA':training?'TREINO':r.track.difficulty}</span>${locked?icons.lock:'<span>↗</span>'}</span><strong>${r.track.name}</strong><span class="route-condition"><span aria-hidden="true">${r.condition.icon}</span>${r.condition.name}</span><small>${training?`${(r.track.distance/1000).toFixed(1)} KM · SEM PRÊMIOS`:locked?'TOP 5 NA PISTA ANTERIOR':`${(r.track.distance/1000).toFixed(1)} KM · PRÊMIO ${money(r.track.prize)}`}</small></button>`;
   }).join('');
   list.scrollLeft=left;
   if(focused)list.querySelector<HTMLButtonElement>(`[data-route="${focused}"]`)?.focus({preventScroll:true});
@@ -496,7 +508,7 @@ function makeAttract() {
 }
 function showMenu() {
   bankGuestAchievements();
-  championshipMode=false;
+  championshipMode=false;practiceMode=false;
   resetFinish();
   soloRecorder=null;
   if(onlineMode){online.leave();return;}
@@ -511,9 +523,10 @@ async function startRace(championship=false) {
   bankGuestAchievements();
   if(startingRace || champSettling)return;
   startingRace=true;
-  if(accounts.cache){await retryRankedResults();if(soloRecorder&&!settled){startingRace=false;toast('Retome ou abandone a corrida atual.');return;}}
+  practiceMode=!championship && practiceOnly(selectedTrack);
+  if(!practiceMode && accounts.cache){await retryRankedResults();if(soloRecorder&&!settled){startingRace=false;toast('Retome ou abandone a corrida atual.');return;}}
   if(championship && championshipBikeState(save).blocked){startingRace=false;showChampionship();return;}
-  if(!accounts.cache && !championship && soloBikeStatus(save).blocked){
+  if(!practiceMode && !accounts.cache && !championship && soloBikeStatus(save).blocked){
     startingRace=false;showMenu();showGarage();return;
   }
   resetFinish();
@@ -522,12 +535,12 @@ async function startRace(championship=false) {
   clearTimeout(toastTimer);$('toast').hidden=true;
   $('online-hud').hidden=true;
   closeDialogs(); clearControls();
-  if (!accounts.cache && !championship && soloBikeStatus(save).starterRepair) { save.condition.ferro=55;saveNow();toast('Ferro 500 pronta: reparo básico gratuito para continuar.'); }
+  if (!practiceMode && !accounts.cache && !championship && soloBikeStatus(save).starterRepair) { save.condition.ferro=55;saveNow();toast('Ferro 500 pronta: reparo básico gratuito para continuar.'); }
   soloNitroSpent=0;lowIntegrityWarned=false;audio.resetRace();
   $('start-btn').textContent='PREPARANDO…';
   championshipMode=championship;
-  const run=accounts.cache?await accounts.startRun(selectedTrack,selectedCondition,championship):null;
-  if(accounts.cache&&!run){
+  const run=accounts.cache&&!practiceMode?await accounts.startRun(selectedTrack,selectedCondition,championship):null;
+  if(!practiceMode&&accounts.cache&&!run){
     startingRace=false;$('start-btn').innerHTML=`JOGAR SOZINHO ${icons.arrow}`;showMenu();
     if(!championship && soloBikeStatus(save).blocked){showGarage();garageFeedback(accounts.status,true);}
     else toast(accounts.status);
@@ -539,6 +552,8 @@ async function startRace(championship=false) {
     const next=startChampionshipRace(save);if(!next){startingRace=false;showChampionship();return;}
     race=next;selectedTrack=race.trackId;selectedCondition=raceCondition(race.condition);soloNitroSpent=race.riders[0].nitroUsed ?? 0;champCheckpointAt=race.time;saveNow();
   }else race = createRace(selectedTrack, run?.save ?? save, run?.seed ?? (testMode ? 88117 : crypto.getRandomValues(new Uint32Array(1))[0]), selectedCondition);
+  if(practiceMode)race.riders[0].integrity=100;
+  if(!run)enableRoadEvents(race);
   // An awaited account request can redraw the old fall after resetFinish().
   // Reset again only after the new/continued race has replaced that state.
   renderer.resetCamera();
@@ -574,7 +589,7 @@ function input(): Command {
   return { throttle: keys.has('KeyW') || keys.has('ArrowUp') ? 1 : Math.max(0,analog.drive), brake: keys.has('KeyS') || keys.has('ArrowDown') ? 1 : Math.max(0,-analog.drive), steer: steeringInput(), attack: held('KeyL') ? 'weapon' : held('KeyK') ? 'kick' : held('KeyJ') ? 'punch' : null, action:pendingActions.shift() };
 }
 function syncSoloNitro() {
-  if(accounts.cache)return;
+  if(practiceMode || accounts.cache)return;
   if(onlineMode)return;
   const p=localRider(),used=p.nitroUsed ?? 0;
   if(used>soloNitroSpent){spendNitro(save,enteredBike(p).bikeId,used-soloNitroSpent);soloNitroSpent=used;saveNow();}
@@ -608,7 +623,7 @@ function directionTap(side: number, at: number) {
 }
 function updateHUD() {
   setText('race-track',getTrack(race.trackId).name.toUpperCase());
-  setText('race-region',conditionName(race.condition).toUpperCase());
+  setText('race-region',(practiceMode&&!onlineMode?'TREINO · ':'')+conditionName(race.condition).toUpperCase());
   const p = viewingRider(), standings=onlineMode?(online.room?.race ?? race):race;
   const order = ranking(standings), place = order.findIndex(r => r.id === viewingId()) + 1;
   const standingZ=standings.riders.find(r=>r.id===viewingId())?.z ?? p.z;
@@ -664,6 +679,11 @@ function updateHUD() {
   $('crash').hidden = !!p.recovery || p.crash === 0 || !!p.out || race.mode === 'finished';
   $('hud').classList.toggle('is-crashed',!$('crash').hidden);
   if (p.crash) setText('crash-time', `DE VOLTA EM ${p.crash.toFixed(1)}s · SEGURE O ACELERADOR`);
+  const hint=roadHint(race),hintButton=$<HTMLButtonElement>('road-hint');
+  hintButton.hidden=!hint;
+  hintButton.disabled=!hint || race.goose?.phase!=='calling';
+  setText('road-hint',hint);
+  $('race-message').hidden=!!hint && !p.recovery;
   if (race.time > messageUntil) setText('race-message', race.trackId==='mata' && !p.recovery && (p.mudSlip ?? 0)>.1?'DERRAPANDO NA LAMA!':race.trackId==='mata' && !p.recovery && forestMudAt(p.z,p.x)>.15?'LAMA · RISCO DE QUEDA':Math.abs(p.x) > roadHalf(race.trackId,p.z) && p.speed > 6 ? 'ACOSTAMENTO · MENOS ADERÊNCIA' : race.time < 5 && race.mode === 'racing' ? 'ACELERA. A ESTRADA É SUA.' : '');
   if (race.tick < lastStandingsTick || race.tick - lastStandingsTick >= 6 || place !== lastStandingsPlace || inCountdown) {
     lastStandingsTick = race.tick; lastStandingsPlace = place;
@@ -704,14 +724,14 @@ function showGarage() { if(championshipMode && save.championship && !championshi
 
 function showChampionship() {
   if(champSettling)return;
-  showMenu();$('championship-modal').innerHTML=championshipMarkup(save.championship,save);
+  showMenu();$('championship-modal').innerHTML=championshipMarkup(save.championship,save,undefined,!accounts.cache);
   $<HTMLDialogElement>('championship-modal').showModal();$('championship-modal').scrollTop=0;
 }
 function launchChampionship(){
   // Validate before advancing the stage, capturing equipment or recording a race.
   if(championshipBikeState(save).blocked){showChampionship();return;}
   if(accounts.cache){void startRace(true);return;}
-  save.championship ??=newChampionship(crypto.getRandomValues(new Uint32Array(1))[0]);
+  save.championship ??=newLocalChampionship(crypto.getRandomValues(new Uint32Array(1))[0]);
   if(save.championship.status==='service')nextChampionshipStage(save.championship);
   saveNow();void startRace(true);
 }
@@ -730,10 +750,10 @@ async function showChampionshipResult(){
     }
     const completed=await finishChampionshipSimulation(completedRace);
     if(recordChampionshipHeat(c,completed)){
-      resultPayout=settleRace(save,completedRace,{starterRepair:false,mode:'championship'}) ?? null;
+      resultPayout=settleRace(save,completedRace,{starterRepair:false,mode:'championship',localCareer:true}) ?? null;
       saveNow();
     }
-    $('result-modal').innerHTML=championshipMarkup(c,save,resultPayout?.total);if(resultPayout?.secretUnlocked)showSecretUnlock();if(resultPayout?.policeBikeUnlocked)showPoliceBikeUnlock();showAchievementRewards(resultPayout?.achievements);showKnockdownRewards(resultPayout);$('result-modal').scrollTop=0;
+    $('result-modal').innerHTML=championshipMarkup(c,save,resultPayout?.total,true);if(resultPayout?.secretUnlocked)showSecretUnlock();if(resultPayout?.policeBikeUnlocked)showPoliceBikeUnlock();showAchievementRewards(resultPayout?.achievements);showKnockdownRewards(resultPayout);$('result-modal').scrollTop=0;
   }catch(e){$('result-modal').innerHTML=`<div class="dialog-body champ-body"><h2>CONFIRMAÇÃO PENDENTE</h2><p>${escapeHTML(e instanceof Error?e.message:'Confira sua conexão.')}</p><button id="retry-result" class="primary">TENTAR NOVAMENTE</button><button id="result-menu-btn" class="secondary">VOLTAR AO MENU</button></div>`;}
   finally{champSettling=false;}
 }
@@ -810,16 +830,22 @@ async function showResult() {
   if (!race.result || settled) return;
   if(championshipMode){void showChampionshipResult();return;}
   settled = true; screen = 'result'; clearControls();
-  if(accounts.cache){
+  if(practiceMode)resultPayout=null;
+  else if(accounts.cache){
     $('result-modal').innerHTML='<div class="dialog-body"><h2>CONFERINDO A CORRIDA…</h2><p>Confirmando o prêmio e sua garagem.</p></div>';beginResult(race.result);
     try{resultPayout=await submitSoloResult();}
     catch(e){$('result-modal').innerHTML=`<div class="dialog-body"><h2>CONFIRMAÇÃO PENDENTE</h2><p>${escapeHTML(e instanceof Error?e.message:'Confira sua conexão.')}</p><button id="retry-result" class="primary">TENTAR NOVAMENTE</button><button id="result-menu-btn" class="secondary">VOLTAR AO MENU</button></div>`;return;}
-  }else{resultPayout = settleRace(save, race) ?? null; saveNow();}
+  }else{resultPayout = settleRace(save, race,{localCareer:true}) ?? null; saveNow();}
   const r = race.result;
   const exploded=localRider().recovery?.phase==='exploding';
   const title = exploded ? 'MOTO <span>EXPLODIU.</span>' : r.reason === 'caught' ? 'FIM DA <span>LINHA.</span>' : r.reason === 'wrecked' ? 'MOTOR <span>APAGADO.</span>' : r.place === 1 ? 'A RUA É <span>SUA.</span>' : `${r.place}º NA <span>CHEGADA.</span>`;
-  const subtitle = r.reason === 'finish' ? r.place <= 5 && getTrack(race.trackId).index < TRACKS.length-1 ? 'Top 5 conquistado. A próxima estrada está liberada.' : 'Dinheiro no bolso. Mais uma história no asfalto.' : raceOutcome(r.reason,{...r,exploded}).description;
+  const subtitle = practiceMode?'Treino livre · sem prêmios, desgaste ou consumo de nitro.':r.reason === 'finish' ? r.place <= 5 && getTrack(race.trackId).index < (accounts.cache?TRACKS:CAREER_TRACKS).length-1 ? 'Top 5 conquistado. A próxima estrada está liberada.' : 'Dinheiro no bolso. Mais uma história no asfalto.' : raceOutcome(r.reason,{...r,exploded}).description;
   $('result-modal').innerHTML = `<div class="result-top"><div class="eyebrow">${getTrack(race.trackId).name.toUpperCase()} · ${conditionName(race.condition).toUpperCase()} / ${r.reason === 'finish' ? 'CORRIDA CONCLUÍDA' : r.reason === 'caught' ? 'CAPTURADO' : 'MOTO DESTRUÍDA'}</div><h2 class="result-title" id="result-title">${title}</h2><div class="result-sub">${subtitle}</div></div><div class="result-stats"><div><small>SEU TEMPO</small><b>${clockString(r.time)}</b></div><div><small>GOLPES / QUEDAS</small><b>${r.hits} / ${r.falls}</b></div><div><small>${r.reason === 'finish' ? 'RECOMPENSA' : 'AJUDA DA OFICINA'}</small><b class="prize">+ ${money(r.reward)}</b></div></div><div class="result-table">${ranking(race).map((rider, i) => `<div class="result-rider ${rider.id === localId() ? 'me' : ''}"><span>${rider.id === localId() && r.reason !== 'finish' ? '—' : i + 1}. ${rider.name}</span><span>${rider.id === localId() && r.reason !== 'finish' ? r.reason === 'caught' ? 'PRESO' : 'FORA DA CORRIDA' : rider.finishedAt !== null ? clockString(rider.finishedAt) : rider.out==='caught'?'PRESO':rider.out?'FORA DA CORRIDA':'NA PISTA'}</span></div>`).join('')}</div><div class="result-actions"><button class="primary" id="again-btn">CORRER DE NOVO ${icons.arrow}</button><button class="secondary" id="result-menu-btn">ESTRADAS & GARAGEM</button></div>`;
+  if(practiceMode){
+    const prize=$('result-modal').querySelector('.prize')!;
+    prize.textContent='TREINO';prize.previousElementSibling!.textContent='MODO';
+  }
+  if(roadSummary(race))$('result-modal').querySelector('.result-sub')!.textContent=roadSummary(race)+' · '+subtitle;
   if(resultPayout && (resultPayout.recordBonus || resultPayout.policeBonus || resultPayout.rivalBonus)){
     $('result-modal').querySelector('.prize')!.textContent=`+ ${money(resultPayout.total)}`;
     $('result-modal').querySelector('.prize')!.previousElementSibling!.textContent='RECOMPENSA TOTAL';
@@ -828,7 +854,7 @@ async function showResult() {
   if(resultPayout?.recordBonus){
     $('result-modal').querySelector('.result-table')!.insertAdjacentHTML('beforebegin',`<div class="record-bonus"><div><strong>RECORDE PESSOAL BATIDO</strong><small>${clockString(resultPayout.previousRecord!)} → ${clockString(r.time)} · Bônus de 30% do prêmio da pista</small></div><b>+ ${money(resultPayout.recordBonus)}</b></div>`);
   }
-  const next=nextRaceRoute(race.trackId,race.condition);
+  const next=practiceMode?null:nextRaceRoute(race.trackId,race.condition,soloRoutes());
   $('result-modal').querySelector('.result-actions')!.innerHTML=resultButtons(false,r.reason==='finish' && !!next && next.track.index<=save.unlocked);
   if(resultPayout?.secretUnlocked)showSecretUnlock();if(resultPayout?.policeBikeUnlocked)showPoliceBikeUnlock();showAchievementRewards(resultPayout?.achievements);
   beginResult(r);
@@ -880,7 +906,8 @@ function advanceFinish(dt: number) {
   if(finishElapsed>=FINISH_SECONDS)revealResult();
 }
 function nextSoloRace() {
-  const next=nextRaceRoute(race.trackId,race.condition);
+  if(practiceMode)return;
+  const next=nextRaceRoute(race.trackId,race.condition,soloRoutes());
   if(!race.result || race.result.reason!=='finish' || !next || next.track.index>save.unlocked)return;
   selectedTrack=next.track.id;selectedCondition=next.condition.id;save.raceTrackId=selectedTrack;save.raceCondition=selectedCondition;saveNow();void startRace();
 }
@@ -901,6 +928,7 @@ function update() {
   if(championshipMode && !lowIntegrityWarned && p.integrity>0 && p.integrity<20){lowIntegrityWarned=true;toast(`Atenção: moto com ${Math.max(1,Math.floor(p.integrity))}% de integridade.`);}
   const command=input();soloRecorder?.add(command);
   stepRace(race, { player: command });
+  if(race.goose||race.salt)soundRoadEvents(audio,race);
   syncSoloNitro();
   if(race.time-champCheckpointAt>=3){champCheckpointAt=race.time;if(soloRecorder)void checkpointRun();else if(championshipMode && save.championship){checkpointChampionship(save.championship,race);saveNow();}}
   const count = Math.ceil(race.countdown - .5);
@@ -915,7 +943,7 @@ function update() {
   audio.updateRecovery(localRider(),race.trackId);
   if (race.mode === 'finished') showResult();
 }
-function draw() { renderer.render(race, screen === 'menu',viewingId(),finishElapsed,finishOfficer,arrestSource); if (screen !== 'menu' && finishElapsed===null) { updateHUD(); instruments.draw(race,viewingId(),screen==='spectate'); } updateRecoveryGuide(); }
+function draw() { renderer.render(race, screen === 'menu',viewingId(),finishElapsed,finishOfficer,arrestSource); if (screen !== 'menu' && finishElapsed===null) { drawRoadEvents(renderer,race); updateHUD(); instruments.draw(race,viewingId(),screen==='spectate'); } updateRecoveryGuide(); }
 function frame(now: number) {
   const dt = Math.min((now - last) / 1000, .1); last = now;
   if(onlineMode) {
@@ -963,9 +991,13 @@ document.addEventListener('click', event => {
   if (button.dataset.action === 'mute') toggleMute();
   if (button.dataset.action === 'fullscreen') void fullscreen();
   if (button.dataset.action === 'help') { helpStartsRace = false; $<HTMLDialogElement>('help-modal').showModal(); }
-  if (button.dataset.route) {
-    const route=routeFromId(button.dataset.route);
-    if(route.track.index<=save.unlocked){selectedTrack=route.track.id;selectedCondition=route.condition.id;save.raceTrackId=selectedTrack;save.raceCondition=selectedCondition;saveNow();renderMenu();makeAttract();}
+  if (button.dataset.route || button.dataset.shortcut) {
+    const route=routeFromId(button.dataset.route ?? button.dataset.shortcut+':sunset',CAREER_ROUTES);
+    if(route.track.index<=save.unlocked || practiceOnly(route.track.id)){
+      selectedTrack=route.track.id;selectedCondition=route.condition.id;
+      if(!practiceOnly(selectedTrack)){save.raceTrackId=selectedTrack;save.raceCondition=selectedCondition;saveNow();}
+      renderMenu();makeAttract();
+    }
   }
   if(button.dataset.achievementFilter){achievementFilter=button.dataset.achievementFilter as AchievementFilter;showAchievements();return;}
   if(button.dataset.garageTab){garageTab=button.dataset.garageTab as GarageTab;renderGarage();return;}
@@ -994,7 +1026,12 @@ document.addEventListener('click', event => {
     case 'championship-btn': showChampionship();break;
     case 'champ-start': launchChampionship();break;
     case 'champ-repair': if(repairChampionshipBike(save)){saveNow();showChampionship();}break;
-    case 'champ-restart': save.championship=newChampionship(crypto.getRandomValues(new Uint32Array(1))[0]);saveNow();showChampionship();break;
+    case 'champ-extend':
+      if(!accounts.cache && save.championship && extendLocalChampionship(save.championship)){
+        saveNow();showChampionship();
+      }
+      break;
+    case 'champ-restart': save.championship=newLocalChampionship(crypto.getRandomValues(new Uint32Array(1))[0]);saveNow();showChampionship();break;
     case 'champ-garage': if(!save.championship || championshipGarageOpen(save.championship)){showMenu();champGarageReturn=true;showGarage();}break;
     case 'champ-close': case 'champ-menu': showMenu();break;
     case 'start-btn': requestStart(); break;
@@ -1002,6 +1039,7 @@ document.addEventListener('click', event => {
     case 'buy-nitro': if(buyNitro(save)){saveNow();renderGarage();makeAttract();} break;
     case 'remove-weapon': delete save.weaponId;saveNow();renderGarage();makeAttract();break;
     case 'remove-knee': delete save.kneePadId;saveNow();renderGarage();makeAttract();break;
+    case 'road-hint': queueAction('horn');break;
     case 'touch-nitro': queueAction('nitro');break;
     case 'garage-workshop': $('garage-tools').scrollIntoView({block:'start'}); break;
     case 'garage-btn': case 'change-bike': showGarage(); break;
@@ -1122,12 +1160,12 @@ declare global {
 }
 window.render_game_to_text = () => {
   const p = localRider(), target = nearestTarget(race, p, p.weapon ? 'weapon' : 'punch');
-  return JSON.stringify({ spectator:screen==='spectate'?{id:spectatedId,name:viewingRider().name,targets:spectatorTargets(online.room,online.id).map(r=>r.id),x:viewingRider().x,z:viewingRider().z,speed:viewingRider().speed,recovery:viewingRider().recovery??null}:null, camera:{...renderer.cameraState(),riderId:viewingId()},arrest:arrestSource?(()=>{const a=arrestScene(arrestSource,localId(),finishElapsed ?? 0);return {phase:a.police.phase,police:a.police,cuffed:a.cuffed,pullback:a.pullback};})():null,championship:save.championship?{active:championshipMode,settling:champSettling,stage:save.championship.stage,status:save.championship.status,heats:save.championship.heats.length,garageOpen:championshipGarageOpen(save.championship),bike:championshipBikeState(save),standings:championshipStandings(save.championship.heats).map(r=>({id:r.id,points:r.points,rank:r.rank})),integrity:save.championship.entry?.condition[save.championship.entry.bikeId],checkpoint:!!save.championship.checkpoint}:null,payout:resultPayout, finish:{police:finishScene(race,localId(),finishElapsed,finishOfficer).police,stage:finishElapsed===null?'none':screen==='finish'?'camera':'result',elapsed:finishElapsed===null?null:+finishElapsed.toFixed(2),pullback:finishElapsed===null?0:+finishPullback(finishElapsed).toFixed(3),winnerId:finishWinner(race)?.id ?? null}, account:{signedIn:!!accounts.session?.account,status:accounts.status,pending:accounts.cache?.dirty ?? false,conflict:!!accounts.conflict,rankedRace:!!soloRecorder}, online: onlineMode?{status:online.status,syncing:online.syncing,id:online.id,code:online.code,round:online.room?.round,hostId:online.room?.hostId,trackId:online.room?.trackId,manualStart:online.room?.manualStart,phase:online.room?.phase,locked:online.room?.locked,deadline:online.room?.deadline,serverNow:online.serverNow(),members:online.room?.members,fillBots:online.room?.fillBots,public:online.room?.public,garageOnly:online.room?.garageOnly,condition:online.room?.condition}:null, screen, paused, modal: document.querySelector('dialog[open]')?.id ?? null, mode: race.mode, coordinates: `x in metres: negative left, positive right; road ±${roadHalf(race.trackId,p.z)}. z forward in metres. speed m/s.`, forest:race.trackId==='mata'?{road:forestRoad(p.z),mud:forestMudAt(p.z,p.x),canopy:forestCover(p.z),animals:FOREST_WILDLIFE.filter(a=>a.z>p.z-15 && a.z<p.z+260)}:null, road:{lanes:race.trackId==='mata'?forestRoad(p.z).lanes.length:race.trackId==='terra'?2:4,halfWidth:roadHalf(race.trackId,p.z),surface:race.trackId==='terra'?'dirt':'asphalt'}, tick: race.tick, time: +race.time.toFixed(2), countdown: +race.countdown.toFixed(2), track: race.trackId, condition:raceCondition(race.condition), scenic:scenicAppearance(race), length: getTrack(race.trackId).distance, player: { mudSlip:p.mudSlip??0,stolenPoliceBike:p.stolenPoliceBike??null,rivalKnockdowns:p.feats?.rivalKnockdowns??0,rivalBonus:rivalReward(p.feats?.rivalKnockdowns),policeKnockdowns:p.feats?.policeKnockdowns??0,policeBonus:policeReward(p.feats?.policeKnockdowns),pedalTime:p.pedalTime??0,pedalPhase:p.pedalPhase??0,finishedOnFoot:!!p.finishedOnFoot,recovery:p.recovery??null,helmetId:getHelmet(p.helmetId).id,helmetColorId:getHelmetColor(p.helmetColorId).id,weaponId:p.weaponId??null,weaponName:weaponName(p),wheeliesLeft:wheeliesLeft(p),wheelieTime:p.wheelieTime??0,jumpTime:p.jumpTime??0,jumpHeight:jumpHeight(p),jumpTarget:p.jumpTarget??null,kneePadId:p.kneePadId??null,kneeTime:p.kneeTime??0,wetKneeTime:(p.wetKneeTicks??0)*STEP,kneeSide:p.kneeSide??0,kneeSupport:kneeSupport(p,curveAt(p.z,race.trackId),race.trackId),nitro:p.nitro??0,nitroTime:p.nitroTime??0,nitroUsed:p.nitroUsed??0,speech:p.speech&&p.speech.until>race.time?TAUNTS[p.speech.index]:null,bikeId:getBike(p.bikeId).id,bike:getBike(p.bikeId).name,handling:p.handling,armor:p.armor,out:p.out ?? null, x: +p.x.toFixed(2), z: +p.z.toFixed(1), speed: +p.speed.toFixed(2), health: +p.health.toFixed(1), integrity: +p.integrity.toFixed(1), weapon: p.weapon, attack: p.attack, cooldown: +p.cooldown.toFixed(2), crash: p.recovery?p.crash:+p.crash.toFixed(2), immune: +p.immune.toFixed(2), hits: p.hits, falls: p.falls, place: ranking(onlineMode ? (online.room?.race ?? race) : race).findIndex(r => r.id === localId()) + 1 }, awareness:raceAwareness(race,localId()), corner:upcomingCorner(p.z,race.trackId,p.handling,race.condition,p.kneeTime!>0 && supportsKneeDown(p.bikeId)?p.kneePadId:undefined), curve: +curveAt(p.z, race.trackId).toFixed(2), target: target?.id ?? null, riders: race.riders.filter(r => r.id !== localId() && Math.abs(r.z - p.z) < 400).map(r => ({ id: r.id, name: r.name,helmetId:getHelmet(r.helmetId).id,helmetColorId:getHelmetColor(r.helmetColorId).id,weaponId:r.weaponId??null,wheeliesLeft:wheeliesLeft(r),wheelieTime:r.wheelieTime??0,jumpTime:r.jumpTime??0,jumpHeight:jumpHeight(r),kneePadId:r.kneePadId??null,kneeSupport:kneeSupport(r,curveAt(r.z,race.trackId),race.trackId),speech:r.speech&&r.speech.until>race.time?TAUNTS[r.speech.index]:null, bikeId:getBike(r.bikeId).id, x: +r.x.toFixed(1), dz: +(r.z - p.z).toFixed(1), speed: +r.speed.toFixed(1), health: +r.health.toFixed(1),recovery:r.recovery??null, weapon: r.weapon, attack: r.attack, crash: r.recovery?r.crash:+r.crash.toFixed(1) })), traffic: race.traffic.filter(t => t.z - p.z > -10 && t.z - p.z < 350).map(t => ({ id:t.id,kind:t.kind,x: t.x, dz: +(t.z - p.z).toFixed(1), direction: (t.heading ?? Math.sign(t.speed)) < 0 ? 'oncoming' : 'forward',queued:!!t.queued })), obstacles: race.obstacles.filter(o => o.z - p.z > -10 && o.z - p.z < 200).map(o => ({ id:o.id,kind: o.kind, x: o.x,width:o.width ?? null,moving:!!o.motion, dz: +(o.z - p.z).toFixed(1) })), heat: +race.heat.toFixed(1), police: race.policeActive, capture: +race.capture.toFixed(2), result: onlineMode?(race.multiplayer?.results[online.id] ?? null):race.result, save: { achievements:save.achievements,bicycleUnlocked:save.owned.includes(BICYCLE_ID),policeBikeUnlocked:save.owned.includes(POLICE_BIKE_ID),ownedHelmets:save.ownedHelmets??['integral'],helmetId:equippedHelmet(save).id,helmetColorId:getHelmetColor(save.helmetColorId).id,ownedWeapons:save.ownedWeapons??[],weaponId:save.weaponId??null,ownedKneePads:save.ownedKneePads??[],kneePadId:save.kneePadId??null,nitro:save.nitro??{},cash: save.cash, bike: save.bikeId, unlocked: save.unlocked, races: save.races } });
+  return JSON.stringify({ practice:practiceMode,goose:race.goose,salt:race.salt,spectator:screen==='spectate'?{id:spectatedId,name:viewingRider().name,targets:spectatorTargets(online.room,online.id).map(r=>r.id),x:viewingRider().x,z:viewingRider().z,speed:viewingRider().speed,recovery:viewingRider().recovery??null}:null, camera:{...renderer.cameraState(),riderId:viewingId()},arrest:arrestSource?(()=>{const a=arrestScene(arrestSource,localId(),finishElapsed ?? 0);return {phase:a.police.phase,police:a.police,cuffed:a.cuffed,pullback:a.pullback};})():null,championship:save.championship?{active:championshipMode,settling:champSettling,stage:save.championship.stage,status:save.championship.status,heats:save.championship.heats.length,garageOpen:championshipGarageOpen(save.championship),bike:championshipBikeState(save),standings:championshipStandings(save.championship.heats).map(r=>({id:r.id,points:r.points,rank:r.rank})),integrity:save.championship.entry?.condition[save.championship.entry.bikeId],checkpoint:!!save.championship.checkpoint}:null,payout:resultPayout, finish:{police:finishScene(race,localId(),finishElapsed,finishOfficer).police,stage:finishElapsed===null?'none':screen==='finish'?'camera':'result',elapsed:finishElapsed===null?null:+finishElapsed.toFixed(2),pullback:finishElapsed===null?0:+finishPullback(finishElapsed).toFixed(3),winnerId:finishWinner(race)?.id ?? null}, account:{signedIn:!!accounts.session?.account,status:accounts.status,pending:accounts.cache?.dirty ?? false,conflict:!!accounts.conflict,rankedRace:!!soloRecorder}, online: onlineMode?{status:online.status,syncing:online.syncing,id:online.id,code:online.code,round:online.room?.round,hostId:online.room?.hostId,trackId:online.room?.trackId,manualStart:online.room?.manualStart,phase:online.room?.phase,locked:online.room?.locked,deadline:online.room?.deadline,serverNow:online.serverNow(),members:online.room?.members,fillBots:online.room?.fillBots,public:online.room?.public,garageOnly:online.room?.garageOnly,condition:online.room?.condition}:null, screen, paused, modal: document.querySelector('dialog[open]')?.id ?? null, mode: race.mode, coordinates: `x in metres: negative left, positive right; road ±${roadHalf(race.trackId,p.z)}. z forward in metres. speed m/s.`, forest:race.trackId==='mata'?{road:forestRoad(p.z),mud:forestMudAt(p.z,p.x),canopy:forestCover(p.z),animals:FOREST_WILDLIFE.filter(a=>a.z>p.z-15 && a.z<p.z+260)}:null, road:{lanes:race.trackId==='mata'?forestRoad(p.z).lanes.length:race.trackId==='terra'?2:4,halfWidth:roadHalf(race.trackId,p.z),surface:race.trackId==='terra'?'dirt':'asphalt'}, tick: race.tick, time: +race.time.toFixed(2), countdown: +race.countdown.toFixed(2), track: race.trackId, condition:raceCondition(race.condition), scenic:scenicAppearance(race), length: getTrack(race.trackId).distance, player: { mudSlip:p.mudSlip??0,stolenPoliceBike:p.stolenPoliceBike??null,rivalKnockdowns:p.feats?.rivalKnockdowns??0,rivalBonus:rivalReward(p.feats?.rivalKnockdowns),policeKnockdowns:p.feats?.policeKnockdowns??0,policeBonus:policeReward(p.feats?.policeKnockdowns),pedalTime:p.pedalTime??0,pedalPhase:p.pedalPhase??0,finishedOnFoot:!!p.finishedOnFoot,recovery:p.recovery??null,helmetId:getHelmet(p.helmetId).id,helmetColorId:getHelmetColor(p.helmetColorId).id,weaponId:p.weaponId??null,weaponName:weaponName(p),wheeliesLeft:wheeliesLeft(p),wheelieTime:p.wheelieTime??0,jumpTime:p.jumpTime??0,jumpHeight:jumpHeight(p),jumpTarget:p.jumpTarget??null,kneePadId:p.kneePadId??null,kneeTime:p.kneeTime??0,wetKneeTime:(p.wetKneeTicks??0)*STEP,kneeSide:p.kneeSide??0,kneeSupport:kneeSupport(p,curveAt(p.z,race.trackId),race.trackId),nitro:p.nitro??0,nitroTime:p.nitroTime??0,nitroUsed:p.nitroUsed??0,speech:p.speech&&p.speech.until>race.time?TAUNTS[p.speech.index]:null,bikeId:getBike(p.bikeId).id,bike:getBike(p.bikeId).name,handling:p.handling,armor:p.armor,out:p.out ?? null, x: +p.x.toFixed(2), z: +p.z.toFixed(1), speed: +p.speed.toFixed(2), health: +p.health.toFixed(1), integrity: +p.integrity.toFixed(1), weapon: p.weapon, attack: p.attack, cooldown: +p.cooldown.toFixed(2), crash: p.recovery?p.crash:+p.crash.toFixed(2), immune: +p.immune.toFixed(2), hits: p.hits, falls: p.falls, place: ranking(onlineMode ? (online.room?.race ?? race) : race).findIndex(r => r.id === localId()) + 1 }, awareness:raceAwareness(race,localId()), corner:upcomingCorner(p.z,race.trackId,p.handling,race.condition,p.kneeTime!>0 && supportsKneeDown(p.bikeId)?p.kneePadId:undefined), curve: +curveAt(p.z, race.trackId).toFixed(2), target: target?.id ?? null, riders: race.riders.filter(r => r.id !== localId() && Math.abs(r.z - p.z) < 400).map(r => ({ id: r.id, name: r.name,helmetId:getHelmet(r.helmetId).id,helmetColorId:getHelmetColor(r.helmetColorId).id,weaponId:r.weaponId??null,wheeliesLeft:wheeliesLeft(r),wheelieTime:r.wheelieTime??0,jumpTime:r.jumpTime??0,jumpHeight:jumpHeight(r),kneePadId:r.kneePadId??null,kneeSupport:kneeSupport(r,curveAt(r.z,race.trackId),race.trackId),speech:r.speech&&r.speech.until>race.time?TAUNTS[r.speech.index]:null, bikeId:getBike(r.bikeId).id, x: +r.x.toFixed(1), dz: +(r.z - p.z).toFixed(1), speed: +r.speed.toFixed(1), health: +r.health.toFixed(1),recovery:r.recovery??null, weapon: r.weapon, attack: r.attack, crash: r.recovery?r.crash:+r.crash.toFixed(1) })), traffic: race.traffic.filter(t => t.z - p.z > -10 && t.z - p.z < 350).map(t => ({ id:t.id,kind:t.kind,x: t.x, dz: +(t.z - p.z).toFixed(1), direction: (t.heading ?? Math.sign(t.speed)) < 0 ? 'oncoming' : 'forward',queued:!!t.queued })), obstacles: race.obstacles.filter(o => o.z - p.z > -10 && o.z - p.z < 200).map(o => ({ id:o.id,kind: o.kind, x: o.x,width:o.width ?? null,moving:!!o.motion, dz: +(o.z - p.z).toFixed(1) })), heat: +race.heat.toFixed(1), police: race.policeActive, capture: +race.capture.toFixed(2), result: onlineMode?(race.multiplayer?.results[online.id] ?? null):race.result, save: { achievements:save.achievements,bicycleUnlocked:save.owned.includes(BICYCLE_ID),policeBikeUnlocked:save.owned.includes(POLICE_BIKE_ID),ownedHelmets:save.ownedHelmets??['integral'],helmetId:equippedHelmet(save).id,helmetColorId:getHelmetColor(save.helmetColorId).id,ownedWeapons:save.ownedWeapons??[],weaponId:save.weaponId??null,ownedKneePads:save.ownedKneePads??[],kneePadId:save.kneePadId??null,nitro:save.nitro??{},cash: save.cash, bike: save.bikeId, unlocked: save.unlocked, races: save.races } });
 };
 window.advanceTime = ms => { if(onlineMode){advanceFinish(ms/1000);draw();return;} testMode = true; for (let i = 0; i < Math.round(ms / (STEP * 1000)); i++) {update();advanceFinish(STEP);} draw(); };
 if (testMode) window.__game = {
   snapshot: () => snapshot(race),
-  restore: raw => { if(onlineMode)throw new Error('Use o servidor para testar uma corrida online.'); resetFinish();messageUntil=0;race = restoreSnapshot(raw); settled = false; screen = race.mode === 'finished' ? 'result' : 'race'; paused = false; closeDialogs(); $('menu').hidden = true; $('hud').hidden = false; draw(); },
+  restore: raw => { if(onlineMode)throw new Error('Use o servidor para testar uma corrida online.'); resetFinish();messageUntil=0;setText('race-message','');race = restoreSnapshot(raw); settled = false; screen = race.mode === 'finished' ? 'result' : 'race'; paused = false; closeDialogs(); $('menu').hidden = true; $('hud').hidden = false; draw(); },
   start: startRace,
   save: () => JSON.stringify(save),
   command: (cmd, frames, render=true) => { for (let i = 0; i < frames && race.mode!=='finished'; i++) {soloRecorder?.add(cmd);stepRace(race, { player: cmd });} syncSoloNitro();if (race.mode === 'finished') void showResult();if(render)draw(); },

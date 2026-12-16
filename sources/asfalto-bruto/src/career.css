@@ -1,0 +1,19 @@
+#menu .route-navigation .shortcut {
+  width:auto; padding:0 12px; gap:6px; display:flex; justify-content:center;
+  font:700 13px 'Barlow Condensed',sans-serif; letter-spacing:.6px;
+}
+#menu .shortcut[aria-pressed=true]{background:var(--acid);color:#152a29}
+#menu .shortcut span{color:#ffcf80;font-size:10px}
+#menu .shortcut[aria-pressed=true] span{color:inherit}
+#road-hint {z-index:4; pointer-events:none; position:absolute; left:50%; top:34%; transform:translateX(-50%);
+  border:1px solid #edffc688; background:#14252ced; color:#f4ffc6; padding:8px 13px;
+  border-radius:4px; white-space:nowrap; font:700 clamp(13px,2.1vh,19px) 'Barlow Condensed',sans-serif;letter-spacing:.8px}
+#road-hint:not(:disabled){pointer-events:auto;touch-action:manipulation;background:var(--acid);color:#112a2a;cursor:pointer}
+@media(max-width:700px){
+ #menu .route-navigation .shortcut{padding:0 7px;font-size:12px}
+ #menu .shortcut span{display:none}
+ #menu .route-navigation{gap:4px}
+ #menu .route-heading{gap:4px}
+ #road-hint{top:32%}
+}
+@media(max-height:540px){#road-hint{top:43%;padding:5px 9px}}
