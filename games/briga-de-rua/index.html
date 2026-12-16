@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#18111f">
+<title>Briga de Rua • Vibe Jogos</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./hud.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Briga de Rua, arena Laje do Sol"></canvas>
+<svg id="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <symbol id="soundOn" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8M19 4.5q7 7.5 0 15"/></symbol>
+    <symbol id="soundOff" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+    <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+    <symbol id="infoIcon" viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4c-2 1-3 1.4-3 3m0 4v.25" stroke-width="3"/></symbol>
+    <symbol id="closeIcon" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="M5 5l6 7-6 7M14 5l6 7-6 7" stroke-width="4"/></symbol>
+    <symbol id="quick" viewBox="0 0 24 24"><path d="m14 2-10 12h7l-1 8L21 9h-8z" fill="currentColor"/></symbol>
+    <symbol id="tower" viewBox="0 0 24 24"><path d="M3 21h18M6 18h12V7l-3-4-3 4-3-4-3 4zm1-6h10m-5 0v6"/></symbol>
+    <symbol id="training" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2.8"/></symbol>
+  </defs>
+</svg>
+<main>
+  <section id="select" aria-label="Seleção de lutadores">
+    <div class="paint"></div>
+    <h1><span>BRIGA</span> <i>DE</i> <b>RUA</b></h1>
+    <div id="fighterInfo">
+      <div id="city"></div>
+      <div id="alias"></div>
+      <div id="style"></div>
+      <button id="moves" class="ghost"><svg><use href="#list"/></svg>Golpes <kbd>G</kbd></button>
+    </div>
+    <section class="picker">
+      <nav id="modes" aria-label="Modo de jogo">
+        <button data-mode="quick"><svg><use href="#quick"/></svg>Luta rápida</button>
+        <button data-mode="tower"><svg><use href="#tower"/></svg>Torre</button>
+        <button data-mode="training"><svg><use href="#training"/></svg>Treino</button>
+      </nav>
+      <h2><em>1P</em>Escolha seu lutador</h2>
+      <div id="roster"></div>
+      <div class="bottom">
+        <button id="opponent" class="ghost"></button>
+        <button class="primary" id="start"><span>Lutar</span><svg><use href="#next"/></svg></button>
+      </div>
+    </section>
+  </section>
+  <div id="tools">
+    <button class="icon" id="help" title="Como jogar" aria-label="Como jogar"><svg><use href="#infoIcon"/></svg></button>
+    <button class="icon" id="audio" aria-label="Som"><svg><use href="#soundOn"/></svg></button>
+    <button class="icon" id="fullscreen" title="Tela cheia (F)" aria-label="Tela cheia"><svg><use href="#full"/></svg></button>
+  </div>
+  <section id="hud" hidden>
+    <div class="health" id="p1"></div>
+    <div id="center"><div id="time"></div><button class="icon" id="pause" aria-label="Pausar (P)"><svg><use href="#pauseIcon"/></svg></button></div>
+    <div class="health" id="p2"></div>
+    <div id="status"></div>
+    <div id="announcement"></div>
+    <div id="special"></div>
+    <div id="hitText"></div>
+    <div id="commands"></div>
+    <section id="practice" aria-label="Treino de golpes" hidden>
+      <div class="drill">
+        <button class="step" id="previous" aria-label="Golpe anterior">‹</button>
+        <button id="exercise" aria-label="Escolher golpe">
+          <span><small id="lesson"></small><strong id="goal"></strong></span>
+          <span id="recipe"></span>
+        </button>
+        <button class="step" id="nextMove" aria-label="Próximo golpe">›</button>
+      </div>
+      <div id="report" aria-live="polite">
+        <small id="lastMove"></small>
+        <strong id="feedback"></strong>
+      </div>
+      <div class="trainingTools">
+        <button id="target" title="Mudar a postura do rival (T)"><span id="behavior"></span><kbd>T</kbd></button>
+        <button id="charge" title="Encher as duas barras (B)">Encher barras <kbd>B</kbd></button>
+        <button id="resetPos" title="Recuperar vida e voltar ao centro (R)">Repor posição <kbd>R</kbd></button>
+      </div>
+    </section>
+    <div id="inputPreview"></div>
+    <div id="pad">
+      <div class="directions">
+        <button data-key="U">↑</button><button data-key="L">←</button>
+        <button data-key="D">↓</button><button data-key="R">→</button>
+      </div>
+      <div class="actions">
+        <button data-key="G">Defesa</button>
+        <button data-key="Q" aria-label="Soco alto">Q<small>Soco ↑</small></button>
+        <button data-key="W" aria-label="Chute alto">W<small>Chute ↑</small></button>
+        <button data-key="A" aria-label="Soco baixo">A<small>Soco ↓</small></button>
+        <button data-key="S" aria-label="Chute baixo">S<small>Chute ↓</small></button>
+      </div>
+    </div>
+    <button id="sheet" class="ghost" aria-label="Ver golpes"><svg><use href="#list"/></svg>Golpes <kbd>G</kbd></button>
+  </section>
+</main>
+<dialog id="dialog"></dialog>
+<noscript>Ative o JavaScript para jogar Briga de Rua.</noscript>
+<script src="../river-raid-3d/vendor/three.min.js"></script>
+<script src="../voa-sucata/art.js"></script>
+<script src="combat.js"></script>
+<script src="fighters.js"></script>
+<script src="effects.js"></script>
+<script src="gym.js"></script>
+<script src="gaucho.js"></script>
+<script src="mata.js"></script>
+<script src="arena.js"></script>
+<script src="training.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
