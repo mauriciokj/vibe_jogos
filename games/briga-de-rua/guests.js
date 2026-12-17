@@ -1,0 +1,296 @@
+// Read-only sample sheets from the recorded training matches. No account or ranking data.
+const TrainingGuests=[
+  {
+    "key": "farol",
+    "name": "Farol",
+    "city": "Fortaleza",
+    "design": {
+      "style": "Boxe do Pêndulo",
+      "build": "medio",
+      "stance": "boxe",
+      "face": "masculino",
+      "skin": "#A96F4F",
+      "hair": "#000000",
+      "shirt": "#F2C230",
+      "pants": "#26364A",
+      "accent": "#F27828",
+      "gloves": "#F27828",
+      "hairstyle": "careca",
+      "outfit": "regata",
+      "headgear": "nenhum",
+      "eyes": "oculos",
+      "beard": true,
+      "mask": false,
+      "cape": false,
+      "badge": "nenhum",
+      "arena": {
+        "name": "Praia de Fortaleza",
+        "landscape": "praia",
+        "sky": "#101B3D",
+        "horizon": "#E88450",
+        "accent": "#30A8A0",
+        "time": "noite",
+        "weather": "estrelas",
+        "landmark": "palmeira"
+      },
+      "simple1": {
+        "name": "Pêndulo",
+        "color": "#F27828",
+        "steps": [
+          {
+            "op": "program",
+            "at": 0,
+            "duration": 1.8,
+            "label": "Lâmina pêndulo",
+            "color": "#F27828",
+            "shape": "blade",
+            "weight": 1,
+            "hold": 0.15,
+            "lift": 0,
+            "push": "away",
+            "fall": false,
+            "code": "x=lerp(0.5,2.4,if(u<0.5,u*2,2-u*2));y=1.3+0.7*sin(2*pi*u);radius=0.25;visible=1;hit=u>0.5"
+          }
+        ]
+      },
+      "simple2": {
+        "name": "Cacto",
+        "color": "#55A84F",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.3,
+            "actor": "self",
+            "pose": "cast"
+          },
+          {
+            "op": "projectile",
+            "at": 0.2,
+            "duration": 0.7,
+            "anchor": "self",
+            "to": "enemy",
+            "shape": "shard",
+            "y": 1.5,
+            "arc": 0.2,
+            "radius": 0.3,
+            "fx": "dust",
+            "weight": 1,
+            "hold": 0.2,
+            "lift": 0,
+            "push": "away",
+            "fall": true
+          }
+        ]
+      },
+      "bar1": {
+        "name": "Sobe e desce",
+        "color": "#F2C230",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.35,
+            "actor": "self",
+            "pose": "uppercut"
+          },
+          {
+            "op": "projectile",
+            "at": 0.3,
+            "duration": 0.8,
+            "anchor": "enemy",
+            "to": "feet",
+            "shape": "orb",
+            "y": 4,
+            "arc": 0,
+            "radius": 0.55,
+            "fx": "glow",
+            "weight": 1,
+            "hold": 0.2,
+            "lift": 9,
+            "push": "away",
+            "fall": false
+          }
+        ]
+      },
+      "bar2": {
+        "name": "Serpentina",
+        "color": "#31C8D8",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.25,
+            "actor": "self",
+            "pose": "cast"
+          },
+          {
+            "op": "program",
+            "at": 0.2,
+            "duration": 1.2,
+            "label": "Orbe ondulante",
+            "color": "#31C8D8",
+            "shape": "orb",
+            "weight": 1,
+            "hold": 0.2,
+            "lift": 0,
+            "push": "away",
+            "fall": true,
+            "code": "x=lerp(0.2,tx,u);y=1.25+0.55*sin(10*pi*u);radius=0.3;visible=1;hit=u>0.94"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "key": "cadencia",
+    "name": "Cadência",
+    "city": "São Luís",
+    "design": {
+      "style": "Kickboxing",
+      "build": "medio",
+      "stance": "kickboxing",
+      "face": "feminino",
+      "skin": "#A66A4F",
+      "hair": "#211A24",
+      "shirt": "#7136A6",
+      "pants": "#17171B",
+      "accent": "#20E0D0",
+      "gloves": "#20E0D0",
+      "hairstyle": "tranças",
+      "outfit": "jaqueta",
+      "headgear": "faixa",
+      "eyes": "normal",
+      "beard": false,
+      "mask": false,
+      "cape": false,
+      "badge": "nenhum",
+      "arena": {
+        "name": "Cais Neon",
+        "landscape": "porto",
+        "sky": "#171B49",
+        "horizon": "#30275D",
+        "accent": "#20E0D0",
+        "time": "entardecer",
+        "weather": "estrelas",
+        "landmark": "ponte"
+      },
+      "simple1": {
+        "name": "Rebobinar",
+        "color": "#20E0D0",
+        "steps": [
+          {
+            "op": "program",
+            "at": 0,
+            "duration": 1,
+            "label": "Rastro inverso",
+            "color": "#20E0D0",
+            "shape": "ring",
+            "weight": 0,
+            "hold": 0,
+            "lift": 0,
+            "push": "none",
+            "fall": false,
+            "code": "bodyX=agoX(2*u);bodyY=agoY(2*u);x=bodyX;y=bodyY+1.4;radius=0.65;angle=2*pi*u"
+          }
+        ]
+      },
+      "simple2": {
+        "name": "Olho vivo",
+        "color": "#E6B943",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.25,
+            "actor": "self",
+            "pose": "cast"
+          },
+          {
+            "op": "program",
+            "at": 0,
+            "duration": 2,
+            "label": "Estrela perseguidora",
+            "color": "#E6B943",
+            "shape": "star",
+            "weight": 1,
+            "hold": 0.2,
+            "lift": 0,
+            "push": "away",
+            "fall": false,
+            "code": "m0=if(low && m0==0,t+0.001,m0);phase=clamp((t-m0)/0.45,0,1);x=lerp(0.8,ex,phase);y=lerp(1.8,0.35,phase);radius=0.24;visible=m0>0;hit=m0>0 && phase>0.85 && hits==0"
+          }
+        ]
+      },
+      "bar1": {
+        "name": "Lua elastica",
+        "color": "#9A54DB",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.2,
+            "actor": "self",
+            "pose": "cast"
+          },
+          {
+            "op": "program",
+            "at": 0.1,
+            "duration": 1.35,
+            "label": "Disco em tres saltos",
+            "color": "#9A54DB",
+            "shape": "ring",
+            "weight": 1,
+            "hold": 0.35,
+            "lift": 0,
+            "push": "away",
+            "fall": true,
+            "code": "x=lerp(0.8,ex,u);bounce=abs(sin(3*pi*u));y=0.2+1.05*bounce*(1-u*0.62);radius=0.35;angle=6*pi*u;hit=u>0.92 && hits==0"
+          }
+        ]
+      },
+      "bar2": {
+        "name": "Sol duplo",
+        "color": "#20E0D0",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.25,
+            "actor": "self",
+            "pose": "cast"
+          },
+          {
+            "op": "program",
+            "at": 0,
+            "duration": 1.35,
+            "label": "Orbe um",
+            "color": "#20E0D0",
+            "shape": "orb",
+            "weight": 1,
+            "hold": 0.2,
+            "lift": 0,
+            "push": "away",
+            "fall": false,
+            "code": "phase=clamp(t/0.5,0,1);launch=clamp((t-0.5)/0.85,0,1);x=if(t<0.5,0.5*cos(4*pi*t),lerp(0.5,ex,launch));y=if(t<0.5,1.25+0.55*sin(4*pi*t),lerp(1.25,1.25,launch));radius=0.25;visible=1;hit=t>1.25 && hits==0"
+          },
+          {
+            "op": "program",
+            "at": 0,
+            "duration": 1.45,
+            "label": "Orbe dois",
+            "color": "#20E0D0",
+            "shape": "orb",
+            "weight": 1,
+            "hold": 0.2,
+            "lift": 9,
+            "push": "away",
+            "fall": true,
+            "code": "launch=clamp((t-0.62)/0.83,0,1);x=if(t<0.62,0.5*cos(-4*pi*t),lerp(-0.5,ex,launch));y=if(t<0.62,1.25+0.55*sin(-4*pi*t),1.25);radius=0.25;visible=1;hit=t>1.32 && hits==0"
+          }
+        ]
+      }
+    }
+  }
+]
+if(typeof module!=="undefined")module.exports=TrainingGuests

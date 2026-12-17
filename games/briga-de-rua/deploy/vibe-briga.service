@@ -1,0 +1,36 @@
+[Unit]
+Description=Briga de Rua - beta
+After=network.target
+
+[Service]
+DynamicUser=yes
+User=vibe-briga
+WorkingDirectory=/srv/vibe-briga/current/games/briga-de-rua
+StateDirectory=vibe-briga
+StateDirectoryMode=0700
+Environment=NODE_ENV=production
+Environment=BRIGA_STORE=/var/lib/vibe-briga
+Environment=BRIGA_PORT=5191
+Environment=BRIGA_AI_ENABLED=0
+EnvironmentFile=-/etc/vibe-briga/beta.env
+ExecStart=/usr/bin/node server/start.cjs
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=384M
+CPUQuota=45%
+TasksMax=48
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

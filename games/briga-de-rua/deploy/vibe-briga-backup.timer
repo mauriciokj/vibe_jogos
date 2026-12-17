@@ -1,0 +1,10 @@
+[Unit]
+Description=Agendar backup do Briga de Rua
+
+[Timer]
+OnCalendar=*-*-* 05:31:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

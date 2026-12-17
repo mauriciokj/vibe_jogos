@@ -1,0 +1,465 @@
+// Google accounts, drafts and tower records. Only a registered sheet enters the shared roster.
+const Creator=(()=>{
+  let account={},ready,connected=false,run,trial,busy=false
+  let updates=Promise.resolve()
+  const box=()=>document.getElementById('workshop')
+  const mine=()=>account.mine
+  async function request(op,body){
+    const res=await fetch('/api/briga/'+op,body===undefined?{}:{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:op==='tower'
+    })
+    const json=await res.json()
+    if(json.ticket)account.ticket=json.ticket
+    if(Number.isInteger(json.remaining)){
+      account.remaining=json.remaining
+      if($('editBudget'))$('editBudget').textContent=budget()
+    }
+    if(!res.ok)throw Error(json.error)
+    return json
+  }
+  function numbers(id){
+    const n=uses[id]||0,w=wins[id]||0
+    $('towerNumbers').textContent=n+(n===1?' uso':' usos')+' · '+w+(w===1?' vitória':' vitórias')
+    $('community').classList.toggle('picked',id>=6&&id!==mine())
+  }
+  function stats(values){
+    for(const row of values){
+      uses[row.fighter]=row.uses
+      wins[row.fighter]=row.wins
+    }
+    if(!fight){
+      numbers(player)
+      if(mode==='tower')preview()
+    }
+  }
+  function makePortrait(f){
+    f.photo??=Atelier.render(f,true)
+    return '<span class="portrait generated" style="--accent:'+f.color+'"><img alt="" src="'+f.photo+'"></span>'
+  }
+  function insert(sheet){
+    const f=Briga.fromDesign(sheet),v=Atelier.venue(f)
+    if(f.id!==roster.length)throw Error('Reabra a seleção para atualizar o elenco.')
+    roster.push(f)
+    Venues.homes.push(v);Venues.all.push(v)
+    wins[f.id]??=0;uses[f.id]??=0
+    return f
+  }
+  async function refresh(){
+    await updates
+    const state=await request('catalog')
+    connected=true
+    account=state
+    for(const sheet of state.fighters)if(!roster[sheet.id])insert(sheet)
+    stats(state.stats)
+    $('createLabel').textContent=mine()?'Meu personagem':state.draft?'Minha prévia':'Crie seu personagem'
+    drawRoster()
+    if(!fight)choose(player,true)
+  }
+  function submit(event){
+    if(!connected){
+      save('towerStats',roster.map(f=>({fighter:f.id,uses:uses[f.id],wins:wins[f.id]})))
+      return
+    }
+    updates=updates.then(()=>request('tower',event)).catch(()=>request('tower',event))
+      .catch(()=>{$('scoreCard').title='Falha ao sincronizar o ranking local.'})
+  }
+  function enterTower(id){
+    run={run:crypto.randomUUID(),fighter:id,won:new Set()}
+    uses[id]++
+    submit({run:run.run,fighter:id,ladder:tower(id,wins)})
+  }
+  function victory(enemy){
+    if(!run||run.won.has(enemy))return
+    run.won.add(enemy)
+    wins[run.fighter]++
+    submit({run:run.run,fighter:run.fighter,enemy})
+  }
+  function close(){
+    if(busy)return
+    box().close();release()
+  }
+  function page(title,content,wide=false){
+    const el=box()
+    el.classList.toggle('wide',wide)
+    el.innerHTML='<button class="icon" id="workClose" aria-label="Fechar">'+icon('closeIcon')+'</button>'+
+      '<h2 id="workTitle">'+title+'</h2>'+content+'<p role="alert" id="workError"></p>'
+    $('workClose').onclick=close
+    if(!el.open)el.showModal()
+    el.scrollTop=0
+  }
+  async function wait(button,label,fn){
+    if(busy)return
+    const old=button.textContent
+    const controls=box().querySelectorAll('button:enabled,input:enabled,textarea:enabled')
+    busy=true
+    for(const control of controls)control.disabled=true
+    button.dataset.working='true'
+    button.textContent=label
+    $('workError').textContent=''
+    box().setAttribute('aria-busy','true')
+    try{await fn()}catch(error){
+      $('workError').textContent=error.message+(button.id==='generate'&&account.remaining===0?' Você usou todos os envios desta conta.':'')
+      $('workError').scrollIntoView({block:'nearest'})
+    }finally{
+      busy=false
+      for(const control of controls)control.disabled=false
+      box().removeAttribute('aria-busy')
+      delete button.dataset.working
+      button.textContent=old
+      if($('generate')&&account.remaining===0){
+        $('generate').disabled=true
+        $('generate').textContent='Limite atingido'
+      }
+    }
+  }
+  function googleButton(link=false){
+    if(!account.beta&&location.hostname!=='localhost'){
+      $('googleLogin').textContent='Abrir criador em localhost'
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.12.0&criar=1')
+      return
+    }
+    GoogleLogin.prepare().catch(()=>{})
+    $('googleLogin').onclick=()=>wait($('googleLogin'),'Aguardando o Google…',async()=>{
+      const idToken=await GoogleLogin.signIn()
+      await request(link?'link-google':'google',{idToken})
+      await refresh()
+      home()
+    })
+  }
+  function login(legacy=false){
+    if(legacy){
+      page('Conta local',
+        '<p>Entre com o apelido e a senha que usava neste Mac. Depois, vincule seu Google para manter seu lutador e suas edições.</p>'+
+        '<form id="loginForm"><label>Apelido da conta<input name="login" autocomplete="username" minlength="3" maxlength="24" required></label>'+
+        '<label>Senha<input type="password" autocomplete="current-password" name="password" minlength="8" maxlength="128" required></label>'+
+        '<button class="primary" id="join">Entrar na conta local</button></form>'+
+        '<button class="ghost" id="switchLogin">Voltar</button>')
+      $('switchLogin').onclick=()=>login()
+      $('loginForm').onsubmit=e=>{
+        e.preventDefault()
+        const data=Object.fromEntries(new FormData(e.target))
+        wait($('join'),'Entrando…',async()=>{
+          await request('login',data)
+          await refresh()
+          home()
+        })
+      }
+      return
+    }
+    page('Crie seu personagem',
+      '<p>Entre para criar e testar seu lutador. Cada conta tem uma vaga, uma geração inicial e três edições.</p>'+
+      '<button id="googleLogin" class="primary">Entrar com Google</button>'+
+      (account.beta?'<p class="note">Na beta, a criação com IA é exclusiva para convidados. Você pode jogar e enviar sugestões sem entrar.</p>':location.hostname==='localhost'?
+        '<p class="note">Já criou um lutador neste Mac? Acesse sua conta local antes do primeiro login com Google para manter seu progresso.</p>'+
+        '<button class="ghost" id="switchLogin">Já tenho conta local</button>':
+        '<p class="note">Para entrar com Google, use o endereço local autorizado. O jogo vai abrir no mesmo Mac.</p>'))
+    if($('switchLogin'))$('switchLogin').onclick=()=>login(true)
+    googleButton()
+  }
+  function linkAccount(){
+    page('Vincular conta',identityRow()+
+      '<p>Vincule seu Google a esta conta para manter o lutador, a prévia e o saldo de edições. Depois, você vai entrar apenas com Google.</p>'+
+      '<button class="primary" id="googleLogin">Vincular Google</button>')
+    identity()
+    googleButton(true)
+  }
+  function identity(){
+    $('signout').onclick=()=>wait($('signout'),'Saindo…',async()=>{
+      await request('logout',{})
+      await refresh()
+      login()
+    })
+  }
+  function budget(){
+    const left=account.remaining
+    if(left===4)return '1ª geração + 3 edições'
+    if(!account.draft)return left===1?'Último envio':left+' envios restantes'
+    return 'Edições restantes · '+left+' de 3'
+  }
+  const identityRow=()=>'<div class="identity"><span>'+(account.verified?'Google · ':'Conta local · ')+account.login.replace(/^google:/,'')+'</span>'+
+    (mine()?'':'<strong id="editBudget" aria-live="polite">'+budget()+'</strong>')+
+    '<button id="signout">Sair da conta</button></div>'
+  const fields=[
+    ['name','Nome de luta','Ex. Trovão',16],
+    ['city','Cidade','Ex. Recife • PE',32],
+    ['appearance','Aparência e estilo','Porte, pele, cabelo, roupas, acessórios e jeito de lutar…'],
+    ['arena','Cenário','Descreva o lugar, as cores, a luz e o clima da sua arena…'],
+    ['simple1','Especial 1','O que acontece, quando começa e como termina?'],
+    ['simple2','Especial 2','Como o poder reage ao que o rival faz?'],
+    ['bar1','Especial de 1 barra','O que acontece ao gastar quatro acertos?'],
+    ['bar2','Especial de 2 barras','Descreva o golpe mais poderoso…']
+  ]
+  function form(){
+    page('Crie seu personagem',identityRow()+
+      '<form id="make"><div class="formGrid">'+fields.map(([key,label,hint,max],i)=>
+        '<label><span>'+label+(i>3?'<em>'+Briga.commands[i-4]+'</em>':'')+'</span>'+
+        (max?'<input maxlength="'+max+'"':'<textarea rows="2" maxlength="480"')+
+        ' name="'+key+'" placeholder="'+hint+'" required>'+(max?'':'</textarea>')+'</label>').join('')+'</div>'+
+        '<p class="note">O histórico privado de revisão guarda pedidos, bloqueios e resultados por 90 dias. Evite dados pessoais.</p>'+
+        '<p class="note">A IA pode criar regras e compartilhá-las na biblioteca após os testes. Cada envio custa uma tentativa, mesmo com correção automática ou recusa. '+
+        '<strong>Poder sexual ou escatológico perde a vaga em definitivo.</strong> O lutador só faz o gesto de “não”.</p>'+
+        '<button id="generate" class="primary"'+(account.remaining===0?' disabled>Limite atingido':account.draft?'>Gerar alterações':account.beta?'>Gerar com IA':'>Gerar com Codex')+'</button></form>'+
+        (account.draft?'<button class="ghost" id="backPreview">Ver prévia anterior</button>':''),true)
+    identity()
+    if(account.draft){
+      for(const [k,v] of Object.entries(account.draft.brief)){
+        const field=$('make').elements.namedItem(k)
+        field.value=v
+        if(account.draft.design[k]?.steps?.some(s=>s.op==='refuse')){
+          field.readOnly=true
+          field.closest('label').querySelector('span').prepend('🔒 ')
+        }
+      }
+      $('backPreview').onclick=home
+    }
+    $('make').onsubmit=e=>{
+      e.preventDefault()
+      const data=Object.fromEntries(new FormData(e.target))
+      wait($('generate'),'Criando o lutador e programando os golpes…',async()=>{
+        account.draft=await request('generate',{...data,ticket:account.ticket,preview:account.draft?.token})
+        if(!account.draft.unchanged)delete account.previous
+        $('createLabel').textContent='Minha prévia'
+        home()
+      })
+    }
+  }
+  function startTrial(f,back=home){
+    trial={player,rival,mode,choice:choices.training,back}
+    insert({id:f.id,name:f.name,city:f.city,design:f.design})
+    player=f.id;mode='training'
+    choices.training=Venues.homes[player].id
+    close();begin()
+  }
+  function leaveTrial(){
+    if(!trial)return false
+    Arena.discard(player)
+    roster.pop();Venues.all.pop();Venues.homes.pop()
+    choices.training=trial.choice
+    player=trial.player;rival=trial.rival;mode=trial.mode
+    const back=trial.back
+    trial=null
+    choose(player,true)
+    back()
+    return true
+  }
+  function ratingPanel(f,ref,initial){
+    const powers=fields.slice(4)
+    page('Avaliar poderes',
+      '<div class="ratingIntro">'+makePortrait(f)+'<div><b>Os poderes de '+f.name+' ficaram como você imaginou?</b>'+
+      '<p class="note"><strong>1 ★</strong> Nada parecido <strong>5 ★</strong> Como imaginei</p></div></div>'+
+      '<form id="powerRatings">'+powers.map(([slot,label],i)=>
+        '<div class="ratingRow" data-power="'+slot+'">'+
+          '<div id="name-'+slot+'"><small>'+label+'</small><b>'+f.moves[i].name+'</b></div>'+
+          '<div class="stars" role="radiogroup" aria-labelledby="name-'+slot+'">'+
+            [1,2,3,4,5].map(n=>'<label title="'+n+' de 5"><input type="radio" name="'+slot+'" value="'+n+'" aria-label="'+n+' de 5">'+icon('star')+'</label>').join('')+
+          '</div>'+
+          '<div class="ratingTools"><button type="button" class="comment" aria-controls="note-'+slot+'" aria-expanded="false">Comentar</button>'+
+          '<button type="button" class="clear" aria-label="Limpar nota de '+label+'" title="Limpar nota">'+icon('closeIcon')+'</button></div>'+
+          '<textarea hidden rows="2" maxlength="280" id="note-'+slot+'" aria-label="Comentário sobre '+label+'" placeholder="O que funcionou ou faltou? (opcional)"></textarea>'+
+        '</div>').join('')+
+        '<p class="note">Avalie só o que testou, sem gastar edições. A equipe pode consultar as notas e os comentários por 90 dias.</p>'+
+        '<div class="ratingButtons"><button type="button" class="ghost" id="backToFighter">Voltar</button>'+
+          '<button class="primary" id="saveRatings" disabled>Salvar notas</button></div></form>',true)
+    const form=$('powerRatings'),save=$('saveRatings')
+    const changes={}
+    for(const row of form.querySelectorAll('.ratingRow')){
+      const slot=row.dataset.power,stars=form.elements.namedItem(slot),note=$('note-'+slot)
+      const comment=row.querySelector('.comment'),clear=row.querySelector('.clear')
+      const prior=initial[slot]
+      if(prior){
+        stars.value=String(prior.score)
+        note.value=prior.note
+      }
+      function toggleNote(open){
+        note.hidden=!open
+        comment.setAttribute('aria-expanded',String(open))
+        comment.textContent=open?'Recolher':note.value?'Editar':'Comentar'
+        comment.setAttribute('aria-label',(open?'Recolher':note.value?'Editar':'Adicionar')+' comentário de '+row.querySelector('b').textContent)
+      }
+      function sync(){
+        const score=Number(stars.value)
+        clear.disabled=comment.disabled=!score
+        if(!score)toggleNote(false)
+        if(score===(prior?.score||0)&&(!score||note.value.trim()===prior.note))delete changes[slot]
+        else changes[slot]=score?{score,note:note.value}:null
+        save.disabled=!Object.keys(changes).length
+      }
+      toggleNote(false)
+      sync()
+      row.oninput=sync
+      comment.onclick=()=>{
+        toggleNote(note.hidden)
+        if(!note.hidden)note.focus()
+      }
+      clear.onclick=()=>{
+        row.querySelector('input:checked').checked=false
+        note.value=''
+        sync()
+        row.querySelector('input').focus()
+      }
+    }
+    $('backToFighter').onclick=()=>home()
+    form.onsubmit=event=>{
+      event.preventDefault()
+      if(!save.disabled)wait(save,'Salvando…',async()=>{
+        await request('ratings',{...ref,ratings:changes})
+        home(true)
+      })
+    }
+    const first=form.querySelector('.stars')
+    ;(first.querySelector(':checked')||first.querySelector('input')).focus({preventScroll:true})
+  }
+  function home(notesSaved=false){
+    if(!account.login)return login()
+    if(!account.verified)return linkAccount()
+    const saved=!!mine(),draft=account.draft
+    if(!saved&&!draft&&account.beta&&!account.creatorEnabled){
+      page('Criador de lutadores',identityRow()+
+        '<p>'+(account.generationOnline?'A criação com IA está disponível apenas para os convidados da beta.':'A geração de lutadores está pausada enquanto preparamos a beta.')+'</p>'+
+        '<p class="note">Você pode jogar com os seis lutadores e testar os personagens de demonstração na comunidade.</p>'+
+        '<button id="seeDemos" class="primary">Ver comunidade</button>')
+      identity()
+      $('seeDemos').onclick=community
+      return
+    }
+    if(!saved&&!draft)return form()
+    const f=saved?roster[mine()]:Briga.fromDesign({id:roster.length,...draft.brief,design:draft.design})
+    const scene=Atelier.landscape(Atelier.venue(f))
+    const bg=scene.image.toDataURL('image/jpeg',.88)
+    scene.dispose()
+    const tokens=draft?.usage
+    const tag=m=>{
+      if(!m.programmed)return ''
+      const badge=draft?.mechanics?.[['simple1','simple2','bar1','bar2'][m.index]]
+      const title=badge==='nova'?'Mecânica nova':badge==='reutilizada'?'Da biblioteca':
+        m.reaction?'Reação':m.steps.some(s=>s.op==='squad')?'Esquadrão':'Programado pela IA'
+      return '<span class="scriptTag">'+title+'</span>'
+    }
+    const usage=tokens?'<p class="note">'+draft.model+' · '+tokens.input+' tokens de entrada · '+tokens.output+' de saída'+(tokens.calls>1?' · '+tokens.calls+' chamadas no mesmo envio':'')+(account.beta?' · Custo estimado de US$ '+(tokens.nanoUSD/1e9).toFixed(6):'. Uso do Codex local.')+'</p>':''
+    page(saved?'Meu personagem':'Prévia do lutador',identityRow()+
+      '<div class="review"><div id="pose"><img alt="Prévia 3D do lutador" id="heroPic"><span>'+f.design.arena.name+'</span></div>'+
+      '<div><div class="reviewHeading"><h3>'+f.name+'</h3><button id="ratePowers">Avaliar poderes</button></div>'+
+      (notesSaved===true?'<p class="ratingSaved" role="status">Notas salvas</p>':'')+'<p>'+f.city+' · '+f.style+'</p>'+
+      f.moves.map(m=>'<div class="skillRow"><b>'+m.name+tag(m)+'<small>'+(m.detail||types[m.kind]||m.kind)+' · '+(['Livre','1 barra','2 barras'][m.cost])+'</small></b>'+keys(m.command)+'</div>').join('')+'</div></div>'+
+      (saved?'<button id="useMine" class="primary">Escolher meu lutador</button>':
+        (account.previous?'<button id="compareDraft">'+(draft.repaired?'Ver '+account.previous.design.bar2.name:draft.design.simple1.steps?'Ver prévia antiga':'Ver novos poderes')+'</button>':'')+
+        (account.previous&&draft.repaired?'<p class="note">Teste as duas versões sem gastar edições. Ao editar ou registrar, você fica com a versão escolhida.</p>':usage)+'<p class="note">Ao registrar, seu lutador fica disponível na comunidade e ocupa a única vaga da conta. As descrições ficam privadas.</p>'+
+        '<div class="reviewButtons"><button class="ghost" id="revise"'+(account.remaining===0?' disabled>Sem edições':'>Editar descrições')+'</button><button class="ghost" id="trialRun">Testar no treino</button>'+ 
+        '<button class="primary" id="confirmFighter">Registrar lutador</button></div>'),true)
+    identity()
+    $('pose').style.backgroundImage='url('+bg+')'
+    $('heroPic').src=Atelier.render(f)
+    $('ratePowers').onclick=()=>wait($('ratePowers'),'Abrindo…',async()=>{
+      const ref=saved?{character:f.id}:{token:draft.token}
+      const {ratings}=await request('ratings',ref)
+      ratingPanel(f,ref,ratings)
+    })
+    if(saved){
+      $('useMine').onclick=()=>{close();choose(mine())}
+    }else{
+      if($('compareDraft'))$('compareDraft').onclick=()=>{
+        const old=account.draft
+        account.draft=account.previous
+        account.previous=old
+        home()
+      }
+      $('revise').onclick=form
+      $('trialRun').onclick=()=>startTrial(f)
+      $('confirmFighter').onclick=()=>wait($('confirmFighter'),'Registrando…',async()=>{
+        const {id}=await request('confirm',{token:draft.token})
+        await refresh()
+        choices.quick=null;save('arena.quick',null)
+        choose(id);box().close()
+      })
+    }
+  }
+  function suggestions(){
+    if(!connected)return page('Sugestões','<p>Não foi possível conectar ao servidor. Reabra o jogo quando a conexão voltar.</p>')
+    page('Sugestões','<p>O que você mudaria no Briga de Rua?</p>'+
+      '<form id="suggestForm"><fieldset><legend>Assunto</legend>'+
+      [['ideia','Ideia'],['problema','Problema'],['equilibrio','Equilíbrio'],['criador','Criador de lutadores']].map(([key,label],i)=>
+        '<label><input type="radio" name="category" value="'+key+'"'+(!i?' checked':'')+'><span>'+label+'</span></label>').join('')+
+      '</fieldset><label for="suggestText"><span>Sua mensagem <small id="suggestCount">0 / 900</small></span></label>'+
+      '<textarea id="suggestText" name="message" rows="5" maxlength="900" minlength="5" placeholder="Conte sua ideia ou o que aconteceu na partida…" required></textarea>'+
+      '<p class="note">Só a equipe lê as mensagens. Elas ficam salvas por 90 dias. Evite incluir dados pessoais.</p>'+
+      '<button class="primary" id="sendSuggestion" disabled>Enviar sugestão</button></form>')
+    const field=$('suggestText'),send=$('sendSuggestion')
+    field.oninput=()=>{
+      $('suggestCount').textContent=field.value.length+' / 900'
+      send.disabled=field.value.trim().length<5
+    }
+    $('suggestForm').onsubmit=e=>{
+      e.preventDefault()
+      const data=Object.fromEntries(new FormData(e.target))
+      if(send.disabled)return
+      wait(send,'Enviando…',async()=>{
+        await request('suggestion',data)
+        page('Sugestão enviada','<p role="status">Valeu por ajudar a melhorar o Briga de Rua!</p>'+
+          '<button class="primary" id="backFromSuggestion">Voltar ao jogo</button>')
+        $('backFromSuggestion').onclick=close
+        $('backFromSuggestion').focus()
+      })
+    }
+  }
+  function offline(){
+    if(location.protocol==='https:')return page('Criador de lutadores','<p>Sem conexão com o servidor. Tente abrir o criador novamente em instantes.</p>')
+    page('Crie seu personagem','<p>O criador usa o servidor local do Codex.</p><a class="localLink" href="http://localhost:5191/games/briga-de-rua/?criar=1">Abrir o jogo com o criador</a>')
+  }
+  function guest(sheet){
+    return Briga.fromDesign({...sheet,id:roster.length})
+  }
+  function community(){
+    const others=roster.filter(f=>f.design&&f.id!==mine())
+    const demos=TrainingGuests.map(guest)
+    page('Comunidade',(others.length?'<p>Escolha um lutador criado por outro jogador.</p><div id="others">'+
+      others.map(f=>'<button data-other="'+f.id+'" class="rival">'+portrait(f.id)+'<div>'+f.name+'<small>'+f.city+' · '+f.style+'</small></div>'+icon('next')+'</button>').join('')+'</div>':
+      '')+
+      '<h3>Testar no treino</h3><p class="note">Lutadores do vídeo com duas barras cheias. O teste não usa edições nem altera o ranking.</p>'+
+      demos.map((f,i)=>'<button data-guest="'+TrainingGuests[i].key+'" class="rival">'+makePortrait(f)+'<div>'+f.name+
+        '<small>'+f.city+' · '+f.style+'</small></div><b>Treinar</b></button>').join(''))
+    for(const button of box().querySelectorAll('[data-guest]')){
+      const sheet=TrainingGuests.find(f=>f.key===button.dataset.guest)
+      button.onclick=()=>startTrial(guest(sheet),community)
+    }
+    for(const b of box().querySelectorAll('[data-other]'))b.onclick=()=>{
+      close();choose(Number(b.dataset.other))
+    }
+  }
+  function ranking(key='wins'){
+    const other=key==='uses'?'wins':'uses'
+    const list=roster.map(f=>({id:f.id,name:f.name,uses:uses[f.id],wins:wins[f.id]}))
+      .sort((a,b)=>b[key]-a[key]||b[other]-a[other]||a.name.localeCompare(b.name,'pt-BR'))
+    page('Ranking da torre','<p class="note">Um uso por entrada na torre. Uma vitória por duelo vencido pelo jogador em melhor de três. Treino e luta rápida ficam de fora.</p>'+
+      '<div id="sortRank"><button data-sort="wins" aria-pressed="'+(key==='wins')+'">Mais vitórias</button><button data-sort="uses" aria-pressed="'+(key==='uses')+'">Mais usados</button></div>'+
+      '<div class="rankRow rankHead"><span>#</span><span>Lutador</span><span>Usos</span><span>Vitórias</span></div>'+
+      list.map((f,i)=>'<button data-rank="'+f.id+'" class="rankRow" aria-pressed="'+(player===f.id)+'"><b>'+(i+1)+'</b><span>'+portrait(f.id)+f.name+'</span><b>'+f.uses+'</b><b>'+f.wins+'</b></button>').join('')+
+      '<p class="note">'+(connected?'Dados deste servidor local':'Dados deste navegador')+'</p>')
+    for(const b of box().querySelectorAll('[data-sort]'))b.onclick=()=>ranking(b.dataset.sort)
+    for(const b of box().querySelectorAll('[data-rank]'))b.onclick=()=>{close();choose(Number(b.dataset.rank))}
+  }
+  async function open(view){
+    if(busy||fight||box().open)return
+    await ready
+    if(connected)try{await refresh()}catch{return offline()}
+    if(!fight&&!box().open)view()
+  }
+  function init(){
+    ready=refresh().catch(()=>{
+      connected=false
+      stats(load('towerStats',[]))
+    })
+    const requested=new URLSearchParams(location.search).get('treino')
+    const sample=TrainingGuests.find(f=>f.key===requested)
+    if(sample)ready.then(()=>{
+      if(!fight&&!box().open&&!modal)startTrial(guest(sample),community)
+    })
+    $('createFighter').onclick=()=>open(()=>connected?home():offline())
+    if(!sample&&new URLSearchParams(location.search).get('criar')==='1')ready.then(()=>$('createFighter').click())
+    $('suggestions').onclick=()=>open(suggestions)
+    $('community').onclick=()=>open(community)
+    $('scoreCard').onclick=$('ranking').onclick=()=>open(()=>ranking())
+    box().oncancel=e=>{if(busy)e.preventDefault()}
+    box().onclose=release
+  }
+  return {init,numbers,portrait:makePortrait,mine,enterTower,victory,leaveTrial,testing:()=>!!trial,guestTrial:()=>trial?.back===community}
+})()

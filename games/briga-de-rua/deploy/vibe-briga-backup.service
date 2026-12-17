@@ -1,0 +1,13 @@
+[Unit]
+Description=Cópia diária do SQLite do Briga de Rua
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/backups/vibe-briga
+ExecStart=/bin/sh /srv/vibe-briga/current/games/briga-de-rua/deploy/backup.sh
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/backups/vibe-briga

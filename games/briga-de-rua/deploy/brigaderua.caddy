@@ -1,0 +1,16 @@
+brigaderua.flowofdevelopment.com {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy no-referrer
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+    request_body {
+        max_size 64KB
+    }
+    reverse_proxy 127.0.0.1:5191 {
+        header_up X-Briga-IP {http.request.remote.host}
+        header_up -Authorization
+    }
+}
