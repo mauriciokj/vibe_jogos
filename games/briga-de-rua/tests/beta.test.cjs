@@ -10,9 +10,9 @@ const {host}=require('../server/beta.cjs')
 const {digest}=require('../server/auth.cjs')
 const {generator,receipt,ceiling,hold}=require('../server/provider.cjs')
 
-async function site(t,generate){
+async function site(t,generate,webKey=null){
   const db=openStore(':memory:')
-  const app=create({db,production:true,allow:[digest('owner')],generate,verifyToken:async uid=>{
+  const app=create({db,webKey,production:true,allow:[digest('owner')],generate,verifyToken:async uid=>{
     const now=Math.floor(Date.now()/1000)
     return {uid,auth_time:now,exp:now+3600,email_verified:true,
       firebase:{sign_in_provider:'google.com',identities:{'google.com':[uid]}}}
@@ -38,6 +38,18 @@ async function site(t,generate){
   })
   return {db,call}
 }
+test('A configuração web do Firebase expõe somente a chave pública do jogo',async t=>{
+  const key='AIza'+'x'.repeat(35)
+  const {call}=await site(t,undefined,key)
+  assert.deepEqual((await call('firebase')).json,{apiKey:key})
+  await call('firebase',{},403)
+  await call('/games/briga-de-rua/server/.env.firebase',null,404)
+  for(const invalid of [null,'chave-de-outro-serviço']){
+    const bad=await site(t,undefined,invalid)
+    const msg=await bad.call('firebase',null,503)
+    assert.deepEqual(msg.json,{error:'Login Google indisponível.'})
+  }
+})
 test('Beta HTTPS recusa outras origens e só aceita criadores convidados com o serviço ativo',async t=>{
   const {call}=await site(t,async()=>{throw Error('never')})
   await call('catalog',null,403,{host:'example.org'})

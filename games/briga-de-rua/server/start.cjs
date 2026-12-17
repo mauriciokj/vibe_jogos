@@ -48,7 +48,16 @@ function clean(data){
   }
   return result
 }
-function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken}){
+// Only this public browser setting may leave the server. Never serialize the
+// environment. Production uses the service environment, local dev an ignored file.
+function firebaseKey(production){
+  if(production||process.env.BRIGA_FIREBASE_WEB_KEY)return process.env.BRIGA_FIREBASE_WEB_KEY
+  try{
+    const env=readFileSync(join(__dirname,'.env.firebase'),'utf8')
+    return require('node:util').parseEnv(env).BRIGA_FIREBASE_WEB_KEY
+  }catch(error){if(error.code!=='ENOENT')throw error}
+}
+function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken,webKey=firebaseKey(production)}){
   if(!production&&!generate)generate=(input,report,catalog)=>ai.generate(input,report,undefined,catalog)
   const accounts=auth.accounts(db,verifyToken,production)
   const limit=beta.limiter()
@@ -87,6 +96,10 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
       limit('all:'+source,150)
       if(['google','tower','generate','confirm','ratings'].includes(op))limit(op+':'+source,op==='google'?10:40)
       if(['login','link-google','register'].includes(op))validate(false,'Entre com Google.',403)
+    }
+    if(op==='firebase'){
+      validate(/^AIza[\w-]{35}$/.test(webKey||''),'Login Google indisponível.',503)
+      return {apiKey:webKey}
     }
     if(op==='suggestion'){
       limit('feedback:'+source,4,600000)
@@ -214,7 +227,7 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
       if(pathname.startsWith('/api/briga/')){
         const op=pathname.split('/').pop()
         validate(pathname==='/api/briga/'+op,'Rota não encontrada.',404)
-        const read=op==='catalog'||op==='ranking'
+        const read=op==='catalog'||op==='ranking'||op==='firebase'
         validate(read?req.method==='GET':req.method==='POST'&&req.headers.origin===origin&&req.headers['content-type']==='application/json','Pedido inválido.',403)
         let body=''
         if(!read){

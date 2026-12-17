@@ -6,6 +6,10 @@ O código está na branch `codex/briga-de-rua`. O deploy é independente do cat�
 2. Execute `bash deploy/activate.sh` como administrador. O script valida o novo bloco na primeira instalação, troca somente o serviço do jogo e mantém as demais entradas do Caddy. Mudanças futuras no bloco já instalado exigem revisão do arquivo em uso. Verifique `https://brigaderua.flowofdevelopment.com/health` e faça um treino.
 3. Para reverter o código, execute o script da release anterior. O banco fica fora da release. O timer guarda sete cópias rotativas locais em `/var/backups/vibe-briga`. Para recuperação de desastre também é recomendável guardar cópias protegidas fora da VPS.
 
+## Login Google
+
+Defina `BRIGA_FIREBASE_WEB_KEY` no arquivo de ambiente do serviço. Use uma chave de navegador exclusiva do Briga de Rua, no projeto Firebase do Game Hub. Limite a lista de APIs a `identitytoolkit.googleapis.com` e `securetoken.googleapis.com`. Autorize apenas `https://brigaderua.flowofdevelopment.com/*`, `https://fir-d4471.firebaseapp.com/*` e `http://localhost:5191/*`. Mantenha a política `strict-origin` na página para o navegador enviar somente a origem ao Firebase. Confira o início do login e a rejeição de referências externas antes de alterar a chave anterior.
+
 ## Custos e acesso
 
 O serviço lê `/etc/vibe-briga/beta.env`, restrito ao administrador. A geração fica pausada sem ativação explícita. Configure `BRIGA_BETA_UID_HASHES` com a lista separada por vírgulas de hashes SHA-256 dos UIDs Firebase aprovados. A chave exclusiva do projeto OpenAI pertence a `OPENAI_API_KEY`. Só configure `BRIGA_AI_ENABLED=1` depois de impor o teto mensal do projeto e conferir a tarifa. Reinicie apenas `vibe-briga`.

@@ -1,18 +1,23 @@
-// Public Firebase web app settings shared with Game Hub. Keep ID tokens in memory.
+// Shared Firebase project, game-specific web key. Keep ID tokens in memory.
 const GoogleLogin=(()=>{
   const config={
-    "apiKey": "AIzaSyCBjHfD5B0qqF-iHatKrSpChcd2BH-ANpA",
     "authDomain": "fir-d4471.firebaseapp.com",
     "projectId": "fir-d4471",
     "appId": "1:267430254356:web:cc602574e4aa75fe6f1401"
+  }
+  async function webKey(){
+    const response=await fetch('/api/briga/firebase',{credentials:'omit',cache:'no-store'})
+    if(!response.ok)throw Error('Login Google indisponível.')
+    return (await response.json()).apiKey
   }
   let loading
   function prepare(){
     if(!loading)loading=Promise.all([
       import('https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js')
-    ]).then(([app,sdk])=>{
-      const client=app.initializeApp(config,'briga-de-rua')
+      import('https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js'),
+      webKey()
+    ]).then(([app,sdk,apiKey])=>{
+      const client=app.initializeApp({...config,apiKey},'briga-de-rua')
       const auth=sdk.initializeAuth(client,{persistence:sdk.inMemoryPersistence,popupRedirectResolver:sdk.browserPopupRedirectResolver})
       const provider=new sdk.GoogleAuthProvider()
       provider.setCustomParameters({prompt:'select_account'})

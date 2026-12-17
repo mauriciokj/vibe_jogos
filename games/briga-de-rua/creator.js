@@ -115,7 +115,7 @@ const Creator=(()=>{
   function googleButton(link=false){
     if(!account.beta&&location.hostname!=='localhost'){
       $('googleLogin').textContent='Abrir criador em localhost'
-      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.12.1&criar=1')
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.12.2&criar=1')
       return
     }
     GoogleLogin.prepare().catch(()=>{})

@@ -195,3 +195,9 @@ Original prompt: eu querp fazer um jogo inicial com 6 lutadores, pode ser nesse 
 - A Rendeira, de Florianópolis, entra como convidada em `?treino=rendeira` com duas barras. O treino preserva a vaga do jogador, as edições e o ranking.
 - Apenas a sequência que lançou o adversário pode finalizar a queda no ar. A proteção no chão continua valendo. O criador testa o impulso de lançamentos com finalização aérea nas duas direções antes de guardar o ajuste, sem outra chamada ao modelo.
 - Validação local com 143 testes e os quatro comandos no Chromium. A Ressaca acertou duas vezes e causou 45 de dano. O Nó de Renda imobilizou o alvo por dois segundos após uma defesa dentro da janela de cinco segundos.
+
+## v2.12.2 · Chave web de autenticação
+
+- A chave de navegador do Briga de Rua passa a ser configurada fora do Git. O cliente recebe somente a chave web de autenticação pela rota pública `GET /api/briga/firebase`.
+- O navegador envia apenas a origem ao serviço de autenticação. A chave dedicada tem restrições de sites e APIs no Google Cloud. O escopo do login continua vinculado ao mesmo projeto Firebase e aos UIDs existentes.
+- 144 testes locais passaram, incluindo ausência de configuração, formato inválido, leitura restrita à chave pública e bloqueio de acesso ao arquivo de ambiente.
