@@ -162,7 +162,7 @@ async function generate(input,report=()=>{},run=generateOnce,catalog=[]){
       }catch{
         throw Object.assign(Error('Esta regra não compilou. Reveja as entradas e as saídas da mecânica.'),{status:422,repairable:true})
       }
-      require('./playtest.cjs')(result.design)
+      require('./playtest.cjs')(result.design,{tune:true})
       return {...result,usage:totals.calls?totals:undefined}
     }catch(error){
       if(pass||!error.repairable||content.slots.some(k=>content.refused(result?.design?.[k]))) {

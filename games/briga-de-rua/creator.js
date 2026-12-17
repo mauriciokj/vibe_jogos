@@ -115,7 +115,7 @@ const Creator=(()=>{
   function googleButton(link=false){
     if(!account.beta&&location.hostname!=='localhost'){
       $('googleLogin').textContent='Abrir criador em localhost'
-      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.12.0&criar=1')
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.12.1&criar=1')
       return
     }
     GoogleLogin.prepare().catch(()=>{})
@@ -414,7 +414,7 @@ const Creator=(()=>{
     page('Comunidade',(others.length?'<p>Escolha um lutador criado por outro jogador.</p><div id="others">'+
       others.map(f=>'<button data-other="'+f.id+'" class="rival">'+portrait(f.id)+'<div>'+f.name+'<small>'+f.city+' · '+f.style+'</small></div>'+icon('next')+'</button>').join('')+'</div>':
       '')+
-      '<h3>Testar no treino</h3><p class="note">Lutadores do vídeo com duas barras cheias. O teste não usa edições nem altera o ranking.</p>'+
+      '<h3>Testar no treino</h3><p class="note">Lutadores de demonstração com duas barras cheias. O teste não usa edições nem altera o ranking.</p>'+
       demos.map((f,i)=>'<button data-guest="'+TrainingGuests[i].key+'" class="rival">'+makePortrait(f)+'<div>'+f.name+
         '<small>'+f.city+' · '+f.style+'</small></div><b>Treinar</b></button>').join(''))
     for(const button of box().querySelectorAll('[data-guest]')){

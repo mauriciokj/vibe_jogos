@@ -95,7 +95,36 @@ function prove(fighter,move){
     if(!scenarios.some(s=>probe(fighter,move,dir,s)))throw Error('Regra inativa')
   }
 }
-function playtest(design){
+// For a two-hit launch with an aerial finisher, the generated height may
+// miss the second contact window. Try slightly stronger launches in the
+// simulation only. Keep the smallest that lands both hits in both directions.
+function tuneLaunch(fighter,move,spec){
+  if(move.reaction)return
+  const contacts=move.steps.filter(s=>s.weight>0)
+  if(contacts.length!==2)return
+  const [start,end]=contacts
+  if(start.op!=='hit'||start.lift<6||start.push!=='none'||end.op!=='program'||!end.fall||
+     end.at<=start.at||!/\b(ey|jumping)\b/.test(end.code))return
+  function connects(dir){
+    const game=new Fight(fighter.id,0,'training')
+    const [p,b]=game.players
+    p.x*=dir;b.x*=dir;p.face=dir;b.face=-dir
+    p.meter=move.cost*BAR
+    game.start(0,move)
+    for(let n=0;p.action&&n<(move.duration+2)/STEP;n++){
+      game.step(STEP)
+      if(p.landed===2)return b.y>0&&HP-b.hp===move.damage
+    }
+    return false
+  }
+  const original=start.lift
+  while(!connects(1)||!connects(-1)){
+    if(start.lift>=Math.min(10,original+2)){start.lift=original;return}
+    start.lift=Math.min(10,original+2,start.lift+.5)
+  }
+  spec.steps.find(s=>s.op==='hit'&&s.weight>0).lift=start.lift
+}
+function playtest(design,{tune=false}={}){
   if(!slots.some(k=>design[k].steps?.some(s=>['program','react','squad','watch','pattern'].includes(s.op))))return
   const id=roster.length
   try{
@@ -104,6 +133,7 @@ function playtest(design){
     roster.push(fighter)
     for(const move of fighter.moves){
       if(!move.programmed)continue
+      if(tune)tuneLaunch(fighter,move,design[slots[move.index]])
       if(move.reaction?.op==='watch')require('./library.cjs').testParameters(move.reaction,move.reaction.script)
       for(const s of move.steps)if(s.pattern)require('./library.cjs').testParameters(s,s.script)
       if(move.steps.some(s=>s.op==='squad'&&s.shape==='robot'))checkFormation(fighter,move)

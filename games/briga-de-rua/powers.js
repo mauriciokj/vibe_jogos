@@ -299,6 +299,9 @@ const Powers=(()=>{
         if(a.t<end(s))groupContacts(fight,i,track,a,b)
         continue
       }
+      // Only the action that launched this target can finish it in midair.
+      // A new cast of the same move has its own origin object.
+      const airborneFinish=b.fall?.launch===a.origin&&!b.fall.ground&&b.y>0&&b.hp>0&&(s.lift||s.fall)
       let x,y
       let radius=s.radius
       if(s.op==='program'){
@@ -320,7 +323,7 @@ const Powers=(()=>{
         // A forward shot can touch an opponent anywhere along its flight.
         // A targeted bomb detonates only at the sampled destination.
         const touches=s.to==='forward'&&Math.abs(x-b.x)<s.radius+.24&&
-          y>=b.y-s.radius&&y<=b.y+(b.low?1.16:2.23)+s.radius&&!b.action?.hidden&&!b.fall
+          y>=b.y-s.radius&&y<=b.y+(b.low?1.16:2.23)+s.radius&&!b.action?.hidden&&(!b.fall||airborneFinish)
         if(!touches&&u<1)continue
         track.played=true
         fight.visuals.push({s:{op:'effect',duration:.51,fx:s.fx,color:a.m.color,x:0,y:0,radius:s.radius},age:0,ref:{x,y},sign:1})
@@ -332,7 +335,8 @@ const Powers=(()=>{
       }else continue
       const dx=Math.max(0,Math.abs(x-b.x)-.24)
       const dy=Math.max(0,b.y+.15-y,y-b.y-(b.low?1.16:2.23))
-      if(b.rebuild||b.action?.hidden||b.fall||dx*dx+dy*dy>radius*radius)continue
+      if(b.rebuild||b.action?.hidden||(b.fall&&!airborneFinish)||dx*dx+dy*dy>radius*radius)continue
+      if(airborneFinish)b.fall=null
       track.played=true
       const away=b.x<p.x?-1:1
       const sign={away,toward:-away,backward:-a.origin.face,forward:a.origin.face,none:away}[s.push]
@@ -349,6 +353,7 @@ const Powers=(()=>{
         const t=(s.lift+Math.sqrt(s.lift*s.lift+46.2*b.y))/23.1
         b.fall.land=Math.max(.42,t)
         b.fall.airborne=true
+        b.fall.launch=p.action.origin
         const reach=s.push==='toward'?Math.max(.7,Math.abs(b.x-p.x)-.76):3.2
         b.dx=s.push==='none'?0:sign*reach/Math.max(.3,t)
       }else if(s.push==='none')b.dx=0

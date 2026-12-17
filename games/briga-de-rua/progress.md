@@ -189,3 +189,9 @@ Original prompt: eu querp fazer um jogo inicial com 6 lutadores, pode ser nesse 
 - Nova área de sugestões, com quatro assuntos, mensagens privadas por 90 dias e leitura em `review.cjs sugestoes`. Teste em banco descartável com Chromium no desktop e no celular emulado.
 - O servidor de produção usa HTTPS via Caddy, sessões seguras, controle de acesso ao criador e limites por cliente. O provedor exige ativação explícita e mantém a verba de US$ 10 da beta em SQLite. Os 139 testes incluem o custo simulado das duas tentativas e a reserva depois de falha.
 - Configuração e operação em `deploy/README.md`. O limite externo e o custo com a API real devem ser conferidos separadamente.
+
+## v2.12.1 · Rendeira
+
+- A Rendeira, de Florianópolis, entra como convidada em `?treino=rendeira` com duas barras. O treino preserva a vaga do jogador, as edições e o ranking.
+- Apenas a sequência que lançou o adversário pode finalizar a queda no ar. A proteção no chão continua valendo. O criador testa o impulso de lançamentos com finalização aérea nas duas direções antes de guardar o ajuste, sem outra chamada ao modelo.
+- Validação local com 143 testes e os quatro comandos no Chromium. A Ressaca acertou duas vezes e causou 45 de dano. O Nó de Renda imobilizou o alvo por dois segundos após uma defesa dentro da janela de cinco segundos.

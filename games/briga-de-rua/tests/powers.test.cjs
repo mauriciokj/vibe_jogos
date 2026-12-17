@@ -520,3 +520,67 @@ test('O compilador parametriza um limite de memória em uma condição composta 
   step.code='unused=argA+4;fire=foeJumps>=2'
   assert.throws(()=>require('../server/playtest.cjs')(check(d)),/parâmetro/)
 })
+
+const rendeira=require('../guests.js').find(g=>g.key==='rendeira').design
+
+test('O criador ajusta o impulso do combo aéreo na simulação sem uma segunda geração',async()=>{
+  const {generate}=require('../server/ai.cjs')
+  const design=structuredClone(rendeira)
+  design.bar2.steps.find(s=>s.lift).lift=8.5
+  let calls=0
+  const result=await generate({},()=>{},async()=>{calls++;return {design}})
+  assert.equal(calls,1)
+  assert.deepEqual(result.design,rendeira)
+  const impossible=structuredClone(rendeira)
+  impossible.bar2.steps.find(s=>s.op==='program').code='x=ex;y=ey;hit=ey>9'
+  const before=structuredClone(impossible)
+  await generate({},()=>{},async()=>({design:impossible}))
+  assert.deepEqual(impossible,before)
+})
+for(const sign of [1,-1])test('Rendeira acerta os dois impactos da Ressaca e reage só ao bloqueio em cinco segundos · '+sign,t=>{
+  const {a,b,run,f}=setup(t,3,rendeira,sign)
+  const x=b.x
+  run(.67)
+  assert.equal(a.landed,1)
+  assert.ok(b.y>0)
+  f.hit(0,Briga.basics[0],sign)
+  assert.equal(a.landed,1)
+  run(.32)
+  assert.ok(b.y>0)
+  assert.equal(a.landed,2)
+  assert.equal(b.hp,Briga.HP-45)
+  run(.5)
+  assert.ok((b.x-x)*sign>.5)
+  const guard=setup(t,2,rendeira,sign)
+  guard.f.hit(1,Briga.basics[0],-sign)
+  assert.ok(guard.a.armed)
+  guard.run(4.9,{guard:true})
+  guard.f.hit(1,Briga.basics[0],-sign)
+  guard.run(.1)
+  assert.ok(guard.b.lock>1.9&&!guard.a.armed)
+  guard.run(2.2)
+  assert.equal(guard.b.lock,0)
+  const late=setup(t,2,rendeira,sign)
+  late.run(5.01,{guard:true})
+  late.f.hit(1,Briga.basics[0],-sign)
+  late.run(.1)
+  assert.equal(late.b.lock,0)
+})
+
+test('Uma nova ação não pode atingir um alvo já lançado nem um alvo que caiu no chão',t=>{
+  const {a,b,run,f}=setup(t,3,rendeira)
+  run(.55)
+  const remaining=b.hp
+  assert.ok(b.fall.launch)
+  // Same move, but a different action instance.
+  a.action.origin={...a.action.origin}
+  run(.7)
+  assert.equal(b.hp,remaining)
+  const ground=setup(t,3,rendeira)
+  ground.run(.55)
+  ground.b.fall.ground=true
+  ground.b.y=1.6
+  ground.b.vy=4
+  ground.run(.7)
+  assert.equal(ground.b.hp,remaining)
+})

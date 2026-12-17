@@ -1,4 +1,4 @@
-// Read-only sample sheets from the recorded training matches. No account or ranking data.
+// Read-only training samples. No account or ranking data.
 const TrainingGuests=[
   {
     "key": "farol",
@@ -287,6 +287,281 @@ const TrainingGuests=[
             "push": "away",
             "fall": true,
             "code": "launch=clamp((t-0.62)/0.83,0,1);x=if(t<0.62,0.5*cos(-4*pi*t),lerp(-0.5,ex,launch));y=if(t<0.62,1.25+0.55*sin(-4*pi*t),1.25);radius=0.25;visible=1;hit=t>1.32 && hits==0"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "key": "rendeira",
+    "name": "Rendeira",
+    "city": "Florianópolis",
+    "design": {
+      "style": "Kickboxing",
+      "build": "medio",
+      "stance": "kickboxing",
+      "face": "feminino",
+      "skin": "#A96A49",
+      "hair": "#D9E3E8",
+      "shirt": "#27C6C3",
+      "pants": "#172C52",
+      "accent": "#FF6F76",
+      "gloves": "#FF6F76",
+      "hairstyle": "tranças",
+      "outfit": "regata",
+      "headgear": "faixa",
+      "eyes": "normal",
+      "beard": false,
+      "mask": false,
+      "cape": false,
+      "badge": "lua",
+      "arena": {
+        "name": "Baía ao Entardecer",
+        "landscape": "metropole",
+        "sky": "#A99ACB",
+        "horizon": "#F39B78",
+        "accent": "#27C6C3",
+        "time": "entardecer",
+        "weather": "limpo",
+        "landmark": "ponte"
+      },
+      "simple1": {
+        "name": "Agulha de Maré",
+        "color": "#27C6C3",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.3,
+            "actor": "self",
+            "pose": "cast"
+          },
+          {
+            "op": "projectile",
+            "at": 0.12,
+            "duration": 0.68,
+            "anchor": "self",
+            "to": "enemy",
+            "shape": "shard",
+            "y": 1.45,
+            "arc": 0,
+            "radius": 0.22,
+            "fx": "ice",
+            "weight": 0.8,
+            "hold": 0.12,
+            "lift": 0,
+            "push": "away",
+            "fall": false
+          }
+        ]
+      },
+      "simple2": {
+        "name": "Ponto Cruz",
+        "color": "#FF6F76",
+        "steps": [
+          {
+            "op": "move",
+            "at": 0,
+            "duration": 0.9,
+            "distance": 0.65,
+            "height": 0,
+            "through": false
+          },
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.3,
+            "actor": "self",
+            "pose": "kick"
+          },
+          {
+            "op": "hit",
+            "at": 0.12,
+            "duration": 0.16,
+            "anchor": "self",
+            "x": 0.85,
+            "y": 1.25,
+            "radius": 0.75,
+            "weight": 0.45,
+            "hold": 0.08,
+            "lift": 0,
+            "push": "away",
+            "fall": false
+          },
+          {
+            "op": "draw",
+            "at": 0.12,
+            "duration": 0.35,
+            "anchor": "self",
+            "shape": "arc",
+            "x": 0.45,
+            "y": 1.35,
+            "endX": 1.25,
+            "endY": 1.1,
+            "width": 0.12,
+            "height": 0.4,
+            "turns": 1,
+            "color": "#FF6F76"
+          },
+          {
+            "op": "pose",
+            "at": 0.48,
+            "duration": 0.32,
+            "actor": "self",
+            "pose": "kick"
+          },
+          {
+            "op": "hit",
+            "at": 0.62,
+            "duration": 0.18,
+            "anchor": "self",
+            "x": 0.85,
+            "y": 1.25,
+            "radius": 0.75,
+            "weight": 0.55,
+            "hold": 0.12,
+            "lift": 0,
+            "push": "away",
+            "fall": true
+          },
+          {
+            "op": "draw",
+            "at": 0.62,
+            "duration": 0.38,
+            "anchor": "self",
+            "shape": "arc",
+            "x": 0.45,
+            "y": 1.1,
+            "endX": 1.25,
+            "endY": 1.4,
+            "width": 0.12,
+            "height": 0.4,
+            "turns": -1,
+            "color": "#FF6F76"
+          }
+        ]
+      },
+      "bar1": {
+        "name": "Nó de Renda",
+        "color": "#27C6C3",
+        "steps": [
+          {
+            "op": "react",
+            "at": 0,
+            "duration": 5,
+            "trigger": "block",
+            "rebuild": false
+          },
+          {
+            "op": "effect",
+            "at": 0,
+            "duration": 2,
+            "anchor": "enemy",
+            "x": 0,
+            "y": 1.1,
+            "radius": 0.7,
+            "fx": "glow",
+            "color": "#27C6C3"
+          },
+          {
+            "op": "draw",
+            "at": 0,
+            "duration": 2,
+            "anchor": "enemy",
+            "shape": "ring",
+            "x": 0,
+            "y": 1.1,
+            "endX": 0,
+            "endY": 1.1,
+            "width": 0.12,
+            "height": 0.7,
+            "turns": 1,
+            "color": "#27C6C3"
+          },
+          {
+            "op": "hit",
+            "at": 0,
+            "duration": 2,
+            "anchor": "enemy",
+            "x": 0,
+            "y": 1.1,
+            "radius": 0.65,
+            "weight": 0,
+            "hold": 2,
+            "lift": 0,
+            "push": "none",
+            "fall": false
+          }
+        ]
+      },
+      "bar2": {
+        "name": "Ressaca",
+        "color": "#27C6C3",
+        "steps": [
+          {
+            "op": "effect",
+            "at": 0,
+            "duration": 0.28,
+            "anchor": "enemy",
+            "x": 0,
+            "y": 0,
+            "radius": 1,
+            "fx": "water",
+            "color": "#27C6C3"
+          },
+          {
+            "op": "hit",
+            "at": 0,
+            "duration": 0.22,
+            "anchor": "enemy",
+            "x": 0,
+            "y": 0,
+            "radius": 1,
+            "weight": 0.45,
+            "hold": 0.1,
+            "lift": 9.5,
+            "push": "none",
+            "fall": false
+          },
+          {
+            "op": "draw",
+            "at": 0.08,
+            "duration": 0.38,
+            "anchor": "enemy",
+            "shape": "arc",
+            "x": -0.8,
+            "y": 0.05,
+            "endX": 0.8,
+            "endY": 0.05,
+            "width": 0.3,
+            "height": 0.8,
+            "turns": 1,
+            "color": "#27C6C3"
+          },
+          {
+            "op": "program",
+            "at": 0.55,
+            "duration": 0.35,
+            "label": "Explosão aérea",
+            "color": "#27C6C3",
+            "shape": "orb",
+            "weight": 0.65,
+            "hold": 0.1,
+            "lift": 0,
+            "push": "away",
+            "fall": true,
+            "code": "x=ex;y=ey;radius=0.95;visible=t>0.02;hit=t>0.05 && t<0.3 && ey>1.4"
+          },
+          {
+            "op": "effect",
+            "at": 0.55,
+            "duration": 0.4,
+            "anchor": "enemy",
+            "x": 0,
+            "y": 0,
+            "radius": 0.95,
+            "fx": "water",
+            "color": "#27C6C3"
           }
         ]
       }

@@ -1,4 +1,4 @@
-# Briga de Rua · v2.12.0
+# Briga de Rua · v2.12.1
 
 ## Beta pública
 
@@ -8,13 +8,13 @@ O balão **Sugestões** recebe ideias, problemas, comentários de equilíbrio e 
 
 A criação paga fica desligada por padrão. Quando ativada, exige login Google e convite da beta. Cada conta tem uma criação e três edições. A fila tem no máximo três solicitações, com uma em execução por vez. Uma solicitação pode usar até duas chamadas. A configuração local continua usando o Codex do Mac.
 
-## Testar no Mac · v2.12.0
+## Testar no Mac · v2.12.1
 
 Na raiz de Jogos, instale as dependências uma vez com `npm ci --prefix games/briga-de-rua/server`. Rode `node games/briga-de-rua/server/start.cjs` (testado com Node 25.9.0) e abra [Briga de Rua local](http://localhost:5191/games/briga-de-rua/). O processo escuta apenas na interface local. Para o Google, use `localhost` no endereço. Uma página estática sozinha permite jogar com os originais e usar o ranking do navegador, mas o criador e a comunidade dependem deste servidor.
 
 Para experimentar os lutadores do vídeo sem gastar uma edição, acesse **Comunidade → Testar no treino** ou abra diretamente o [Farol](http://localhost:5191/games/briga-de-rua/?treino=farol) ou a [Cadência](http://localhost:5191/games/briga-de-rua/?treino=cadencia).
 
-1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.12.0&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
+1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.12.1&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
 2. Preencha nome, cidade, aparência, arena, dois especiais livres e dois especiais de barra. Clique em **Gerar com Codex**.
 3. Confira o visual, a arena, as quatro sequências e o consumo de tokens. **Testar no treino** já dá duas barras. Use **B** para recarregar e **P → Voltar à prévia** para avaliar, editar ou registrar.
 4. **Registrar lutador** ocupa a vaga da conta e publica apenas a ficha jogável nesta instalação. Até registrar, a prévia é privada e pode ser substituída. Depois, o cartão fica à esquerda dos originais. **Comunidade** lista os demais criados e pode ser usada sem login.
