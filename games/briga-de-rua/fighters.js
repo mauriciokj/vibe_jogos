@@ -116,9 +116,11 @@ const Fighters=(()=>{
     const skin=design?.skin??skinColors[id],girl=id===1||id===4
     const hair=id===4?0xdac7ff:id===3?0xffe5ab:0x19121c
     const shade=dark(skin,.49)
+    const shape=design?.details?.shape
+    const jaw=({fino:[.048,.092,.146],redondo:[.085,.143,.178],quadrado:[.104,.16,.19]})[shape]
     loft(o,skin,[
-      [-.226,girl?.043:.077,.075,.099],[-.202,girl?.086:.127,.139,.053],
-      [-.136,girl?.143:.182,.168,.023],[-.07,.187,.18,.02],[-.022,.196,.196,.006],
+      [-.226,jaw?.[0]??(girl?.043:.077),.075,.099],[-.202,jaw?.[1]??(girl?.086:.127),.139,.053],
+      [-.136,jaw?.[2]??(girl?.143:.182),.168,.023],[-.07,.187,.18,.02],[-.022,.196,.196,.006],
       [.03,.188,.187,.005],[.078,.197,.203,.001],[.184,.18,.19,-.012],
       [.252,.126,.153,-.009],[.296,.026,.05]
     ],24,.81)
@@ -127,7 +129,7 @@ const Fighters=(()=>{
       ball(o,shade,s*.205,-.021,.018,.023,.044,.024)
       if(id===1)torus(o,gold,s*.22,-.123,.039,.05,.01).rotation.y=.37*s
       if(id===3||id===2)ball(o,gold,s*.213,-.071,.011,.014)
-      eyes(o,id,s,shade)
+      eyes(o,design?.details&&id===3?2:id,s,shade)
       if(id===5){
         // Face paint follows the cheek contour.
         const stripe=[[0,.207],[.065,.202],[.122,.18],[.159,.144],[.188,.083]]
@@ -392,6 +394,11 @@ const Fighters=(()=>{
     const face=bone(body,o=>head(o,id,design))
     face.position.set(0,heavy?1.13:1.117,heavy?.117:.05)
     face.scale.setScalar(girl?1.035:1.066)
+    if(design?.details){
+      const {shape}=design.details
+      face.scale.x*=shape==='fino'?.93:shape==='redondo'?1.08:1
+      face.scale.y*=shape==='fino'?1.065:shape==='redondo'?.95:1
+    }
     const hips=bone(basis,o=>{
       loft(o,pants,[[-.15,.172,.147],[-.072,.272,.191],[.056,.26,.184],[.098,.246,.158]])
       if(id===2)for(const s of sides)lock(o,s>0?gold:0x00a559,[[.16,.045,.162],[.206,-.169,.177],[.272,-.338,s*.045]],.021,.015)
@@ -443,7 +450,7 @@ const Fighters=(()=>{
           loft(o,sole,[[.016,.093,.114],[.081,.091,.104]],16)
           return
         }
-        const shoes=id===0?0x512822:id===4?0x342545:black
+        const shoes=design?.details?.shoes??(id===0?0x512822:id===4?0x342545:black)
         loft(o,shoes,[[-.117,.109,.219,.073],[-.074,.115,.22,.075],[-.046,.111,.216,.071],[-.012,.103,.174,.044],[.061,.092,.108,-.008],[.106,.089,.1,-.007]],16,.75)
         loft(o,id===0?ink:sole,[[-.132,.112,.225,.073],[-.1,.115,.224,.075]],16,.74)
         if(id===0){

@@ -21,12 +21,12 @@ function prepare(input,prior){
   for(const key of blocked)brief[key]=label
   return {brief,blocked}
 }
-function finish(design,brief,blocked,prior){
+function finish(design,brief,blocked,prior,replaceAppearance=false){
   if([design.style,design.arena.name].some(restricted))throw profileError()
   // An edit to one description must not randomly change everything else.
   if(prior?.design.simple1.steps){
     const old=prior.design,previous=prior.brief
-    if(previous.appearance===brief.appearance){
+    if(!replaceAppearance&&previous.appearance===brief.appearance){
       for(const k of Object.keys(old))if(k!=='arena'&&!slots.includes(k))design[k]=old[k]
     }
     if(previous.city===brief.city&&previous.arena===brief.arena)design.arena=old.arena

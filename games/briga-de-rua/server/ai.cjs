@@ -74,6 +74,8 @@ function sheet(actions){
   return record({...schema.properties,simple1:composition,simple2:composition,bar1:composition,bar2:composition})
 }
 const composed=sheet([...steps,...extensions])
+const details=record({shoes:color,shape:choice('oval redondo quadrado fino'),curls:{type:'boolean'},glasses:choice('redondo retangular escuro')})
+const withDetails=record({...composed.properties,details})
 const unsupportedReport={type:'string',pattern:"^[^<>&]{0,200}$"}
 const moderation=record(Object.fromEntries(['profile',...content.slots].map(k=>[k,{type:'boolean'}])))
 function requestSchema(catalog,expand){
@@ -85,7 +87,7 @@ function requestSchema(catalog,expand){
   return record({moderation,design:sheet(actions),unsupported:unsupportedReport})
 }
 
-function check(value,def=value?.simple1?.steps?composed:schema){
+function check(value,def=value?.simple1?.steps?(value.details?withDetails:composed):schema){
   if(def.anyOf){
     const entry=def.anyOf.find(d=>d.properties.op.enum[0]===value?.op)
     if(!entry)throw Error('Ação inválida')
@@ -173,7 +175,7 @@ async function generate(input,report=()=>{},run=generateOnce,catalog=[]){
     }
   }
 }
-async function localCLI(prompt,schema,report){
+async function localCLI(prompt,schema,report,image){
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'briga-criador-'))
   try{
     await fs.writeFile(path.join(dir,'ficha.json'),JSON.stringify(schema))
@@ -182,6 +184,10 @@ async function localCLI(prompt,schema,report){
     const args=['exec','--model',model,'--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only',
       '--disable','shell_tool','--disable','apps','--disable','multi_agent','-c','web_search="disabled"',
       '-c','model_reasoning_effort="high"','--json','--output-schema','ficha.json','-']
+    if(image){
+      await fs.writeFile(path.join(dir,'referencia.jpg'),Buffer.from(image.slice(23),'base64'),{mode:0o600})
+      args.splice(-1,0,'--image=referencia.jpg')
+    }
     const env=Object.fromEntries(['HOME','PATH','LANG','TMPDIR','CODEX_HOME','USER','LOGNAME'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]))
     const raw=await new Promise((resolve,reject)=>{
       const child=spawn(process.env.CODEX_APP_RUNTIME_CLI_PATH||(require('node:fs').existsSync(bundled)?bundled:'codex'),args,{cwd:dir,env,timeout:120000,stdio:['pipe','pipe','pipe']})
@@ -199,6 +205,7 @@ async function localCLI(prompt,schema,report){
     const tokens=usage&&{input:usage.input_tokens,output:usage.output_tokens,cached:usage.cached_input_tokens}
     return {answer,model,tokens}
   }finally{
+    if(image)await fs.unlink(path.join(dir,'referencia.jpg')).catch(()=>{})
     await fs.unlink(path.join(dir,'ficha.json')).catch(()=>{})
     await fs.rmdir(dir).catch(()=>{})
   }
@@ -271,4 +278,4 @@ async function generateOnce(input,report,feedback,catalog,transport=localCLI){
   }
   return {model,design,usage:tokens}
 }
-module.exports={generate,generateOnce,check,schema,composed}
+module.exports={generate,generateOnce,check,schema,composed,details,localCLI}

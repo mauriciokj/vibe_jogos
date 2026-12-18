@@ -189,3 +189,55 @@
   #suggestions span{display:none}
   #suggestForm fieldset span{font-size:.92em;min-height:3em}
 }
+
+/* Optional reference for the articulated fighter. */
+.photoInvite{display:flex;align-items:center;gap:.68em;background:linear-gradient(105deg,#15373d,#1d2533);border:1px solid #47b5a8;margin:.7em 0;padding:.72em .85em}
+.photoInvite div{flex:1;min-width:0}
+.photoInvite b{font:400 1.09em var(--title);letter-spacing:.01em;text-transform:uppercase}
+.photoInvite small{margin-top:.36em;color:#acddd9}
+.photoInvite img{width:3.5em;background:#123033}
+.photoInvite button,#selectFile,#lookControls button{font:700 .94em Barlow,sans-serif;color:#101621;background:#73ffdf;padding:.6em .88em;transform:skew(-5deg)}
+.photoInvite #clearPhoto{color:#f8ece0;background:#412d40}
+.photoGrid{display:grid;grid-template-columns:1fr 1fr;gap:1.36em}
+.photoGrid>*{min-width:0}
+.photoTile{display:grid;place-items:center;position:relative;overflow:hidden;border:1px solid #5e556e;background:#13101c;height:clamp(180px,31vh,292px)}
+.photoTile img{display:block;width:100%;height:100%;position:absolute;object-fit:contain}
+#sourceTile{border:1px dashed #72a4a2}
+#sourcePhoto:not([hidden])~#selectFile{right:.7em;bottom:.66em;font-size:.78em;padding:.55em .64em}
+#sourcePhoto:not([hidden]){object-position:center;background:#13101c}
+@media(min-width:651px){
+  #workshop.wide:has(.photoGrid){font-size:clamp(15px,1.95vh,18px);padding:1.08em 1.6em}
+  #workshop .photoGrid label{margin-top:.63em}
+  #workshop .photoGrid .note{margin:.66em 0}
+  #workshop .photoGrid .primary{margin-top:.3em}
+}
+#photoEmpty,#lookEmpty{display:flex;flex-direction:column;text-align:center;align-items:center;gap:.47em;color:#d7ccdf}
+#photoEmpty{padding-bottom:3em}
+#photoEmpty svg{width:2.55em;color:#73ffdf;fill:none}
+#photoEmpty strong{font-size:1.12em;color:var(--ivory)}
+#photoEmpty span,#lookEmpty span{font-size:.94em}
+#selectFile{position:absolute;bottom:.76em;box-shadow:0 2px 0 #147a74}
+.photoGrid select{width:100%;appearance:auto;border:1px solid #726381;border-radius:.2em;padding:.61em .7em;background:#100e19;color:var(--ivory);font:inherit}
+#photoLeft{text-align:center;color:#73ffdf;font-size:.81em;margin:.3em 0}
+#lookTile{height:clamp(240px,37vh,368px);background:radial-gradient(ellipse at 50% 44%,#735484,#342346 55%,#16141f)}
+#lookTile:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(-55deg,transparent 0 11px,#150d2519 11px 13px)}
+#lookEmpty b{font:400 4em var(--title);color:#d4bde252;transform:skew(-8deg)}
+#framingResult{position:absolute;left:.7em;top:.66em;text-transform:uppercase;font-size:.81em;letter-spacing:.06em;color:#73ffdf;background:#0a0b15df;padding:.38em .62em}
+#lookControls,#lookAdjust{display:flex;gap:.49em}
+#lookControls{margin-top:.6em}
+#lookControls button{background:#43384a;color:var(--ivory);min-width:2.9em}
+#lookControls #zoomPhoto{flex:1}
+#lookAdjust label{flex:1;min-width:0}
+#workshop .photoResult .primary{margin-top:.24em}
+#workshop .photoGrid .ghost{font-size:1em;padding:.75em .4em}
+@media(max-width:650px){
+  .photoGrid{grid-template-columns:1fr;gap:1em}
+  .photoInvite{flex-wrap:wrap;font-size:.95em;gap:.5em;padding:.63em}
+  .photoInvite div{flex-basis:52%}
+  .photoInvite button{padding:.63em .6em}
+  #sourceTile{height:13em}
+  #sourcePhoto:not([hidden]){height:calc(100% - 2.6em);top:0}
+  #sourcePhoto:not([hidden])~#selectFile{right:auto}
+  #lookTile{height:18em}
+  .photoGrid select{font-size:16px}
+}

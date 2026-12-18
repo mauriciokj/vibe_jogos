@@ -566,6 +566,227 @@ const TrainingGuests=[
         ]
       }
     }
+  },
+  {
+    "key": "giro",
+    "name": "Giro",
+    "city": "Salvador",
+    "design": {
+      "style": "Kickboxing ágil",
+      "build": "medio",
+      "stance": "kickboxing",
+      "face": "masculino",
+      "skin": "#A66B4F",
+      "hair": "#1A1716",
+      "shirt": "#F5D500",
+      "pants": "#006B4F",
+      "accent": "#FFFFFF",
+      "gloves": "#FFFFFF",
+      "hairstyle": "curto",
+      "outfit": "regata",
+      "headgear": "nenhum",
+      "eyes": "oculos",
+      "beard": true,
+      "mask": false,
+      "cape": false,
+      "badge": "nenhum",
+      "arena": {
+        "name": "Farol da Barra",
+        "landscape": "praia",
+        "sky": "#E992B5",
+        "horizon": "#F3B26B",
+        "accent": "#E7B637",
+        "time": "entardecer",
+        "weather": "limpo",
+        "landmark": "torre"
+      },
+      "simple1": {
+        "name": "Disco de Sol",
+        "color": "#F4C72D",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.45,
+            "actor": "self",
+            "pose": "cast"
+          },
+          {
+            "op": "projectile",
+            "at": 0.08,
+            "duration": 0.72,
+            "anchor": "self",
+            "to": "enemy",
+            "shape": "blade",
+            "y": 1.45,
+            "arc": 0.08,
+            "radius": 0.55,
+            "fx": "glow",
+            "weight": 1,
+            "hold": 0,
+            "lift": 0,
+            "push": "away",
+            "fall": false
+          }
+        ]
+      },
+      "simple2": {
+        "name": "Passo da Maré",
+        "color": "#2DABC0",
+        "steps": [
+          {
+            "op": "move",
+            "at": 0,
+            "duration": 0.35,
+            "distance": 0.45,
+            "height": 0,
+            "through": false
+          },
+          {
+            "op": "pose",
+            "at": 0.08,
+            "duration": 0.22,
+            "actor": "self",
+            "pose": "kick"
+          },
+          {
+            "op": "hit",
+            "at": 0.12,
+            "duration": 0.14,
+            "anchor": "self",
+            "x": 0.95,
+            "y": 0.75,
+            "radius": 0.85,
+            "weight": 1,
+            "hold": 0,
+            "lift": 0,
+            "push": "away",
+            "fall": false
+          },
+          {
+            "op": "pose",
+            "at": 0.43,
+            "duration": 0.23,
+            "actor": "self",
+            "pose": "kick"
+          },
+          {
+            "op": "hit",
+            "at": 0.48,
+            "duration": 0.16,
+            "anchor": "self",
+            "x": 0.95,
+            "y": 0.75,
+            "radius": 0.85,
+            "weight": 1,
+            "hold": 0,
+            "lift": 0,
+            "push": "away",
+            "fall": true
+          }
+        ]
+      },
+      "bar1": {
+        "name": "Volta da Luz",
+        "color": "#F4C72D",
+        "steps": [
+          {
+            "op": "effect",
+            "at": 0,
+            "duration": 0.2,
+            "anchor": "self",
+            "x": 0,
+            "y": 1.3,
+            "radius": 1.1,
+            "fx": "glow",
+            "color": "#FFE66D"
+          },
+          {
+            "op": "blink",
+            "at": 0.05,
+            "duration": 0.25,
+            "side": "behind",
+            "distance": 1.6
+          },
+          {
+            "op": "pose",
+            "at": 0.3,
+            "duration": 0.25,
+            "actor": "self",
+            "pose": "punch"
+          },
+          {
+            "op": "hit",
+            "at": 0.32,
+            "duration": 0.18,
+            "anchor": "self",
+            "x": 0.85,
+            "y": 1.4,
+            "radius": 0.8,
+            "weight": 2.5,
+            "hold": 0.15,
+            "lift": 0,
+            "push": "away",
+            "fall": true
+          },
+          {
+            "op": "effect",
+            "at": 0.32,
+            "duration": 0.28,
+            "anchor": "self",
+            "x": 0.85,
+            "y": 1.4,
+            "radius": 0.8,
+            "fx": "lightning",
+            "color": "#FFE66D"
+          }
+        ]
+      },
+      "bar2": {
+        "name": "Maré Dourada",
+        "color": "#D8A92D",
+        "steps": [
+          {
+            "op": "pose",
+            "at": 0,
+            "duration": 0.55,
+            "actor": "self",
+            "pose": "cast"
+          },
+          {
+            "op": "effect",
+            "at": 0.18,
+            "duration": 0.6,
+            "anchor": "enemy",
+            "x": 0,
+            "y": 0.65,
+            "radius": 1.3,
+            "fx": "water",
+            "color": "#D8A92D"
+          },
+          {
+            "op": "hit",
+            "at": 0.2,
+            "duration": 0.2,
+            "anchor": "enemy",
+            "x": 0,
+            "y": 0.65,
+            "radius": 1.25,
+            "weight": 2,
+            "hold": 0,
+            "lift": 8.5,
+            "push": "away",
+            "fall": true
+          }
+        ]
+      },
+      "details": {
+        "shoes": "#1763C5",
+        "shape": "oval",
+        "curls": true,
+        "glasses": "redondo"
+      }
+    }
   }
 ]
 if(typeof module!=="undefined")module.exports=TrainingGuests

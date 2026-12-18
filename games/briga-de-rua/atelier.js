@@ -71,7 +71,12 @@ const Atelier=(()=>{
         ball(o,i%4?c:bright,.286*x,.234+.211*y,-.062+.256*z,.073+.009*Math.cos(i))
       }
     }
-    if(['curto','espetado','topete','moicano'].includes(h)){
+    if(d.details?.curls&&['curto','topete'].includes(h)){
+      for(let i=0;i<58;i++){
+        const y=(i+.5)/58,r=Math.sqrt(1-y*y),a=i*2.4
+        ball(o,i%5?c:bright,.158*r*Math.cos(a),.144+y*(h==='topete'?.209:.148),.181*r*Math.sin(a)-.009,.052,.05,.055)
+      }
+    }else if(['curto','espetado','topete','moicano'].includes(h)){
       for(let i=-5;i<=5;i++){
         const x=h==='moicano'?0:i*.031,z=h==='moicano'?i*.035:.091
         const height=h==='curto'?.31:h==='topete'?.38:.42
@@ -111,7 +116,18 @@ const Atelier=(()=>{
     for(const s of [-1,1]){
       if(hat==='chifres')lock(o,a,[[s*.133,.18,.005],[s*.24,.27,.034],[s*.25,.419,.076]],.074)
       if(hat==='fones')ball(o,a,s*.211,.012,0,.061,.105,.099)
-      if(d.eyes==='oculos'||d.eyes==='visor'){
+      if(d.eyes==='oculos'&&d.details&&d.details.glasses!=='escuro'){
+        const g=group(o,s*.091,.02,.221);g.rotation.y=s*.32
+        if(d.details.glasses==='redondo')torus(g,ink,0,0,0,.073,.009)
+        else{
+          for(const v of [-1,1]){
+            box(g,ink,0,v*.048,0,.164,.014,.014)
+            box(g,ink,v*.077,0,0,.014,.1,.014)
+          }
+        }
+        rod(g,ink,[s*.072,.018,0],[s*.165,.012,-.156],.007,.008)
+        if(s===1)box(o,ink,0,.028,.242,.052,.014,.013)
+      }else if(d.eyes==='oculos'||d.eyes==='visor'){
         const g=group(o,s*.086,.011,.205);g.rotation.y=s*.26
         box(g,ink,0,0,0,.176,.084,.025)
         box(g,d.eyes==='visor'?a:0x352443,0,0,.017,.147,.059,.012)

@@ -584,3 +584,14 @@ test('Uma nova ação não pode atingir um alvo já lançado nem um alvo que cai
   ground.run(.7)
   assert.equal(ground.b.hp,remaining)
 })
+
+const giro=require('../guests.js').find(g=>g.key==='giro').design
+for(const side of [1,-1])test('Giro da foto acerta as quatro sequências no lado '+side,t=>{
+  for(let i=0;i<4;i++){
+    const {a,b,run,fighter}=setup(t,i,giro,side)
+    const hp=b.hp
+    run(3)
+    assert.equal(hp-b.hp,fighter.moves[i].damage)
+    assert.equal(a.landed,i===1?2:1)
+  }
+})

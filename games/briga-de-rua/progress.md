@@ -207,3 +207,10 @@ Original prompt: eu querp fazer um jogo inicial com 6 lutadores, pode ser nesse 
 - A seleção e o ranking identificam o total compartilhado do site e separam os números do servidor de testes ou do navegador sem conexão. O placar abre por usos, com links diretos em `?ranking=usos` e `?ranking=vitorias`.
 - O cliente aplica o total devolvido pelo servidor e consulta o ranking a cada 20 segundos durante a seleção ou com a classificação aberta. As partidas em curso preservam a ordem da torre. A contagem histórica continua nas tabelas existentes.
 - 145 testes passaram. Em dois contextos Chromium com SQLite descartável, uma entrada na segunda sessão atualizou o total exibido pela primeira sem trocar a ordenação. Telas conferidas em 1280×740 e 375×812.
+
+## v2.13.0 · Visual por foto
+
+- O criador aceita referência opcional de rosto, até a cintura ou de corpo inteiro. A análise gera opções de peças do Three.js. A prévia permite girar, ampliar, trocar a armação e ajustar o rosto. A conta que já registrou seu personagem pode experimentar um visual no treino privado.
+- Há quatro análises de imagem por conta, com validação de convite e tamanho, fila e teto compartilhado com a criação por texto. A imagem e as notas de figurino não vão para o histórico. O servidor aplica à ficha apenas um visual da conta e ajustes validados.
+- Giro é uma demonstração de treino em `?treino=giro`. Teste real de corpo inteiro com imagem sintética e uma geração de poderes. Estimativa com base nos tokens de cada chamada de US$ 0,000329675 e US$ 0,001579550. A armação foi ajustada para redonda na prévia.
+- 151 testes passaram, incluindo as sequências do Giro nos dois sentidos, limites e privacidade. Chromium em 1280×960 e 390×844 com conta em memória e respostas reaproveitadas do teste. Registro, treino particular e volta ao criador preservaram a ficha pública e as estatísticas. Os outros enquadramentos foram cobertos com respostas simuladas.

@@ -11,6 +11,7 @@ const Creator=(()=>{
     })
     const json=await res.json()
     if(json.ticket)account.ticket=json.ticket
+    if(Number.isInteger(json.photoRemaining))account.photoRemaining=json.photoRemaining
     if(Number.isInteger(json.remaining)){
       account.remaining=json.remaining
       if($('editBudget'))$('editBudget').textContent=budget()
@@ -112,7 +113,7 @@ const Creator=(()=>{
   async function wait(button,label,fn){
     if(busy)return
     const old=button.textContent
-    const controls=box().querySelectorAll('button:enabled,input:enabled,textarea:enabled')
+    const controls=box().querySelectorAll('button:enabled,input:enabled,textarea:enabled,select:enabled')
     busy=true
     for(const control of controls)control.disabled=true
     button.dataset.working='true'
@@ -137,7 +138,7 @@ const Creator=(()=>{
   function googleButton(link=false){
     if(!account.beta&&location.hostname!=='localhost'){
       $('googleLogin').textContent='Abrir criador em localhost'
-      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.12.3&criar=1')
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.13.0&criar=1')
       return
     }
     GoogleLogin.prepare().catch(()=>{})
@@ -211,8 +212,21 @@ const Creator=(()=>{
     ['bar1','Especial de 1 barra','O que acontece ao gastar quatro acertos?'],
     ['bar2','Especial de 2 barras','Descreva o golpe mais poderoso…']
   ]
-  function form(){
+  const canUsePhoto=()=>Number.isInteger(account.photoRemaining)
+  function tryPhoto(initial){
+    const base=roster[mine()]
+    PhotoStudio.open({account,initial,page,request,wait,base,back:()=>home(),practice:(f,look)=>startTrial(f,()=>tryPhoto(look))})
+  }
+  function form(values,selected){
+    const draft=account.draft
+    if(selected===undefined&&draft?.photoToken){
+      selected={token:draft.photoToken,look:draft.design}
+    }
     page('Crie seu personagem',identityRow()+
+      (canUsePhoto()?'<div class="photoInvite">'+(selected?'<img id="selectedLook" alt="">':'')+
+        '<div><b>'+(selected?'Visual da foto selecionado':'Criar a partir de uma foto')+'</b><small>'+(selected?'Você ainda escolhe o estilo de luta.':'Opcional · Use o rosto ou o corpo inteiro.')+'</small></div>'+
+        '<button id="fromPhoto">'+(selected?'Ajustar visual':account.photoStyle?'Ver visual':'Escolher foto')+'</button>'+
+        (selected?'<button id="clearPhoto">Remover</button>':'')+'</div>':'')+
       '<form id="make"><div class="formGrid">'+fields.map(([key,label,hint,max],i)=>
         '<label><span>'+label+(i>3?'<em>'+Briga.commands[i-4]+'</em>':'')+'</span>'+
         (max?'<input maxlength="'+max+'"':'<textarea rows="2" maxlength="480"')+
@@ -223,6 +237,23 @@ const Creator=(()=>{
         '<button id="generate" class="primary"'+(account.remaining===0?' disabled>Limite atingido':account.draft?'>Gerar alterações':account.beta?'>Gerar com IA':'>Gerar com Codex')+'</button></form>'+
         (account.draft?'<button class="ghost" id="backPreview">Ver prévia anterior</button>':''),true)
     identity()
+    if($('fromPhoto')){
+      const collect=()=>Object.fromEntries(new FormData($('make')))
+      $('fromPhoto').onclick=()=>{
+        const existing=collect()
+        const initial=selected&&account.photoStyle?.token===selected.token?{...account.photoStyle,look:selected.look}:null
+        PhotoStudio.open({account,initial,page,request,wait,base:TrainingGuests[0],
+          back:()=>form(existing,selected),apply:r=>form(existing,r)})
+      }
+      if(selected){
+        $('selectedLook').src=Atelier.render(PhotoStudio.fromLook(TrainingGuests[0],selected),true)
+        const field=$('make').elements.appearance
+        field.required=false
+        field.closest('label').querySelector('span').textContent='Estilo de luta (opcional)'
+        field.placeholder='Ex. Capoeira, com uma ginga solta'
+        $('clearPhoto').onclick=()=>form(collect(),null)
+      }
+    }
     if(account.draft){
       for(const [k,v] of Object.entries(account.draft.brief)){
         const field=$('make').elements.namedItem(k)
@@ -234,9 +265,16 @@ const Creator=(()=>{
       }
       $('backPreview').onclick=home
     }
+    if(values)for(const [k,v] of Object.entries(values))$('make').elements.namedItem(k).value=v
     $('make').onsubmit=e=>{
       e.preventDefault()
       const data=Object.fromEntries(new FormData(e.target))
+      if(selected){
+        data.photoToken=selected.token
+        const {shape,glasses}=selected.look.details
+        data.adjust={shape,glasses}
+        data.appearance=data.appearance.trim()||'Estilo de luta livre'
+      }
       wait($('generate'),'Criando o lutador e programando os golpes…',async()=>{
         account.draft=await request('generate',{...data,ticket:account.ticket,preview:account.draft?.token})
         if(!account.draft.unchanged)delete account.previous
@@ -363,7 +401,8 @@ const Creator=(()=>{
       '<div><div class="reviewHeading"><h3>'+f.name+'</h3><button id="ratePowers">Avaliar poderes</button></div>'+
       (notesSaved===true?'<p class="ratingSaved" role="status">Notas salvas</p>':'')+'<p>'+f.city+' · '+f.style+'</p>'+
       f.moves.map(m=>'<div class="skillRow"><b>'+m.name+tag(m)+'<small>'+(m.detail||types[m.kind]||m.kind)+' · '+(['Livre','1 barra','2 barras'][m.cost])+'</small></b>'+keys(m.command)+'</div>').join('')+'</div></div>'+
-      (saved?'<button id="useMine" class="primary">Escolher meu lutador</button>':
+      (saved?'<button id="useMine" class="primary">Escolher meu lutador</button>'+
+        (canUsePhoto()?'<button id="tryPhoto" class="ghost">Testar visual por foto</button>':''):
         (account.previous?'<button id="compareDraft">'+(draft.repaired?'Ver '+account.previous.design.bar2.name:draft.design.simple1.steps?'Ver prévia antiga':'Ver novos poderes')+'</button>':'')+
         (account.previous&&draft.repaired?'<p class="note">Teste as duas versões sem gastar edições. Ao editar ou registrar, você fica com a versão escolhida.</p>':usage)+'<p class="note">Ao registrar, seu lutador fica disponível na comunidade e ocupa a única vaga da conta. As descrições ficam privadas.</p>'+
         '<div class="reviewButtons"><button class="ghost" id="revise"'+(account.remaining===0?' disabled>Sem edições':'>Editar descrições')+'</button><button class="ghost" id="trialRun">Testar no treino</button>'+ 
@@ -378,6 +417,7 @@ const Creator=(()=>{
     })
     if(saved){
       $('useMine').onclick=()=>{close();choose(mine())}
+      if($('tryPhoto'))$('tryPhoto').onclick=()=>tryPhoto()
     }else{
       if($('compareDraft'))$('compareDraft').onclick=()=>{
         const old=account.draft
@@ -385,7 +425,7 @@ const Creator=(()=>{
         account.previous=old
         home()
       }
-      $('revise').onclick=form
+      $('revise').onclick=()=>form()
       $('trialRun').onclick=()=>startTrial(f)
       $('confirmFighter').onclick=()=>wait($('confirmFighter'),'Registrando…',async()=>{
         const {id}=await request('confirm',{token:draft.token})
@@ -540,7 +580,10 @@ const Creator=(()=>{
     document.addEventListener('visibilitychange',syncRanking)
     window.addEventListener('online',syncRanking)
     box().oncancel=e=>{if(busy)e.preventDefault()}
-    box().onclose=release
+    box().onclose=()=>{
+      release()
+      if(!box().open&&$('sourceTile'))box().replaceChildren()
+    }
   }
   return {init,numbers,portrait:makePortrait,mine,beforeTower,enterTower,victory,leaveTrial,testing:()=>!!trial,guestTrial:()=>trial?.back===community}
 })()

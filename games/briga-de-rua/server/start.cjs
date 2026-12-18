@@ -12,6 +12,7 @@ const {mkdirSync,readFileSync}=require('node:fs')
 const ai=require('./ai.cjs')
 const playtest=require('./playtest.cjs')
 const content=require('./content.cjs')
+const photo=require('./photo.cjs')
 const maxCalls=4 // First preview, then up to three edits per account.
 const originals=require('../combat.js').roster.map(f=>f.name)
 const base='/games/briga-de-rua/'
@@ -33,6 +34,7 @@ function openStore(file){
     CREATE TABLE IF NOT EXISTS victory(run TEXT REFERENCES run(id),enemy INTEGER NOT NULL,PRIMARY KEY(run,enemy));`)
   auth.setup(db)
   beta.setup(db)
+  photo.setup(db)
   history.setup(db)
   library.setup(db)
   return db
@@ -57,7 +59,7 @@ function firebaseKey(production){
     return require('node:util').parseEnv(env).BRIGA_FIREBASE_WEB_KEY
   }catch(error){if(error.code!=='ENOENT')throw error}
 }
-function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken,webKey=firebaseKey(production)}){
+function create({db,generate,production=false,vision=production?undefined:ai.localCLI,allow=[],cooldown=3000,verifyToken,webKey=firebaseKey(production)}){
   if(!production&&!generate)generate=(input,report,catalog)=>ai.generate(input,report,undefined,catalog)
   const accounts=auth.accounts(db,verifyToken,production)
   const limit=beta.limiter()
@@ -94,7 +96,7 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
     const source=req.headers['x-briga-ip']||req.socket.remoteAddress
     if(production){
       limit('all:'+source,150)
-      if(['google','tower','generate','confirm','ratings'].includes(op))limit(op+':'+source,op==='google'?10:40)
+      if(['google','tower','generate','photo','confirm','ratings'].includes(op))limit(op+':'+source,op==='google'?10:40)
       if(['login','link-google','register'].includes(op))validate(false,'Entre com Google.',403)
     }
     if(op==='firebase'){
@@ -112,7 +114,8 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
     if(op==='catalog'){
       if(production)beta.visitor(req,res)
       const access=production?{beta:true,generationOnline:!!generate,creatorEnabled:!!generate&&beta.allowed(db,user,allow)}:{}
-      return {...access,login:user?.login,verified:!!user?.verified,ticket:ticket(),mine:user&&owner(user.id),...(user?{...previews(user.id),remaining:remaining(user.id)}:{}),fighters:list(),stats:stats()}
+      const visual=vision&&user?.verified&&(!production||access.creatorEnabled)?photo.state(db,user.id):{}
+      return {...access,...visual,login:user?.login,verified:!!user?.verified,ticket:ticket(),mine:user&&owner(user.id),...(user?{...previews(user.id),remaining:remaining(user.id)}:{}),fighters:list(),stats:stats()}
     }
     if(op==='ranking')return stats()
     if(op==='tower'){
@@ -131,7 +134,7 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
       return stats()
     }
     if(['google','link-google','register','login','logout'].includes(op))return accounts.signIn(op,session,input,res)
-    validate(op==='generate'||op==='confirm'||op==='ratings','Rota não encontrada.',404)
+    validate(op==='generate'||op==='photo'||op==='confirm'||op==='ratings','Rota não encontrada.',404)
     validate(user?.verified,op==='ratings'?'Entre com Google para avaliar seus poderes.':'Entre com Google para criar seu personagem.',401)
     const uid=user.id
     if(op==='ratings'){
@@ -152,10 +155,18 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
       validate(beta.allowed(db,user,allow),'A criação está restrita às contas convidadas na beta.',403)
       if(op==='generate')validate(generate,'O criador está temporariamente indisponível.',503)
     }
+    if(op==='photo'){
+      validate(vision&&(!production||generate),'Análise de foto indisponível.',503)
+      validate(input.ticket===ticket(),'Reabra o criador e tente novamente.',409)
+      validate(!pending.has(uid)&&pending.size<(production?3:1),'O criador está ocupado. Aguarde um instante.',429)
+      pending.add(uid)
+      try{return await queued(()=>photo.analyze(db,uid,input,vision))}finally{pending.delete(uid)}
+    }
     validate(owner(uid)===undefined,'Esta conta já tem um lutador.',409)
     if(op==='generate'){
       const {draft:current,previous}=previews(uid)
       const prior=previous&&input.preview===previous.token?previous:current
+      const selected=photo.resolveLook(db,uid,input,prior)
       const requested=clean(input)
       requireFreeName(requested.name)
       validate(input.ticket===ticket(),'Envio desatualizado. Reabra o criador.',409)
@@ -166,7 +177,7 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
         throw Object.assign(error,{remaining:remaining(uid),ticket:ticket()})
       }
       const {brief,blocked}=prepared
-      if(prior&&Object.keys(brief).every(k=>brief[k]===prior.brief[k])){
+      if(prior&&!selected?.changed&&prior.photoToken===selected?.token&&Object.keys(brief).every(k=>brief[k]===prior.brief[k])){
         return {...prior,remaining:remaining(uid),unchanged:true,ticket:ticket()}
       }
       if(!remaining(uid))throw Object.assign(Error('Limite de três edições atingido.'),{status:429,remaining:0})
@@ -179,11 +190,12 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
         const {design,usage,model}=structuredClone(await queued(()=>generate({...brief},info=>Object.assign(metadata,info),library.select(db,brief))))
         Object.assign(metadata,{usage,model})
         ai.check(design)
-        content.finish(design,brief,blocked,prior)
+        content.finish(design,brief,blocked,prior,prior?.photoToken!==selected?.token)
+        if(selected)Object.assign(design,selected.look)
         ai.check(design)
         playtest(design)
         validate(!owner(uid),'Esta conta já tem um lutador.',409)
-        const draft={token:random(),brief,design,usage,model}
+        const draft={token:random(),brief,design,usage,model,...(selected?{photoToken:selected.token}:{})}
         log.save(entry,uid,draft,content.slots.filter(k=>content.refused(design[k])))
         return {...draft,remaining:remaining(uid),ticket:ticket()}
       }catch(error){
@@ -232,7 +244,7 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
         let body=''
         if(!read){
           req.setEncoding('utf8')
-          for await(const chunk of req){body+=chunk;validate(body.length<12000,'Pedido muito longo.',413)}
+          for await(const chunk of req){body+=chunk;validate(body.length<(op==='photo'?53000:12000),'Pedido muito longo.',413)}
         }
         let data
         try{data=JSON.parse(body||'{}')}catch{validate(false,'Dados inválidos.')}
@@ -250,7 +262,7 @@ function create({db,generate,production=false,allow=[],cooldown=3000,verifyToken
       res.end(content)
     }catch(e){
       res.writeHead(e.status||500,{'Content-Type':'application/json; charset=utf-8'})
-      res.end(JSON.stringify({ticket:e.ticket,remaining:e.remaining,error:e.status?e.message:'Não foi possível processar o pedido.'}))
+      res.end(JSON.stringify({ticket:e.ticket,remaining:e.remaining,photoRemaining:e.photoRemaining,error:e.status?e.message:'Não foi possível processar o pedido.'}))
     }
   })
 }
@@ -265,6 +277,7 @@ if(require.main===module){
   const port=Number(process.env.BRIGA_PORT||5191)
   const allow=(process.env.BRIGA_BETA_UID_HASHES||'').split(',').filter(Boolean)
   const generate=production&&process.env.BRIGA_AI_ENABLED==='1'?require('./provider.cjs').generator(db):undefined
-  create({db,production,allow,generate}).listen(port,'127.0.0.1',()=>console.log('Briga de Rua em 127.0.0.1:'+port))
+  const vision=generate?require('./provider.cjs').transport(db,process.env.OPENAI_API_KEY):undefined
+  create({db,production,allow,generate,vision}).listen(port,'127.0.0.1',()=>console.log('Briga de Rua em 127.0.0.1:'+port))
 }
 module.exports={create,openStore,clean}

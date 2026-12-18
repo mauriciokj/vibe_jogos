@@ -10,9 +10,9 @@ const {host}=require('../server/beta.cjs')
 const {digest}=require('../server/auth.cjs')
 const {generator,receipt,ceiling,hold}=require('../server/provider.cjs')
 
-async function site(t,generate,webKey=null){
+async function site(t,generate,webKey=null,vision){
   const db=openStore(':memory:')
-  const app=create({db,webKey,production:true,allow:[digest('owner')],generate,verifyToken:async uid=>{
+  const app=create({db,webKey,vision,production:true,allow:[digest('owner')],generate,verifyToken:async uid=>{
     const now=Math.floor(Date.now()/1000)
     return {uid,auth_time:now,exp:now+3600,email_verified:true,
       firebase:{sign_in_provider:'google.com',identities:{'google.com':[uid]}}}
@@ -155,4 +155,126 @@ test('Custo inclui leitura e gravação de cache e a correção automática. Tra
   await assert.rejects(generate({},()=>{},[]),{status:429})
   assert.equal(calls,2)
   assert.equal(sum(),ceiling)
+})
+
+const photo=require('../server/photo.cjs')
+const giro=require('../guests.js').find(g=>g.key==='giro').design
+const look=Object.fromEntries(Object.keys(photo.schema.properties.look.properties).map(k=>[k,giro[k]]))
+// Only exercise the bounded JPEG header here. No real images or paid services.
+function frame(width=128){
+  const data=Buffer.alloc(180)
+  Buffer.from('ffd8ffc00011080080008003012200021101031101ffda0008','hex').copy(data)
+  data.writeUInt16BE(width,9)
+  data.writeUInt16BE(0xffd9,178)
+  return 'data:image/jpeg;base64,'+data.toString('base64')
+}
+test('Foto privada exige convite, valida o tamanho e usa cota separada da ficha',async t=>{
+  let calls=0
+  const image=frame()
+  const {call,db}=await site(t,async()=>({design:giro,model:'test'}),null,async(prompt,schema,report,url)=>{
+    calls++
+    assert.equal(url,image)
+    assert.equal(schema,photo.schema)
+    assert.ok(!prompt.includes(image))
+    const {framing}=JSON.parse(prompt.split('\n').at(-1))
+    return {model:'test',answer:JSON.stringify({framing:framing==='auto'?'inteiro':framing,look})}
+  })
+  await call('photo',{image},401)
+  const guest=await call('google',{idToken:'guest'})
+  await call('photo',{image},403,guest.session)
+  const {session}=await call('google',{idToken:'owner'})
+  const state=async()=>(await call('catalog',null,200,session)).json
+  const {ticket,remaining}=await state()
+  const req=(body,status=200)=>call('photo',{image,ticket,...body},status,session)
+  await req({ticket:'invalid'},409)
+  await req({framing:'invalida'},400)
+  await req({image:'https://example.org/pic.jpg'},400)
+  await req({image:frame(9000)},400)
+  await req({image:'x'.repeat(53500)},413)
+  assert.equal(calls,0)
+  for(const framing of ['auto','rosto','meio','inteiro']){
+    const {json}=await req({framing,notes:'uniforme turquesa de teste'})
+    assert.equal(json.photoStyle.framing,framing==='auto'?'inteiro':framing)
+    assert.equal(json.photoRemaining,4-calls)
+    assert.deepEqual(json.photoStyle.look,look)
+    assert.ok(!JSON.stringify(json).includes(image))
+  }
+  await req({},429)
+  assert.equal(calls,4)
+  assert.equal((await state()).remaining,remaining)
+  const saved=db.prepare('SELECT preview FROM photo_style').get().preview
+  assert.doesNotMatch(saved,/data:image|uniforme turquesa/)
+  for(const headers of [{},guest.session]){
+    const other=(await call('catalog',null,200,headers)).json
+    assert.ok(!('photoStyle' in other))
+  }
+})
+test('Ajustes da prévia entram na ficha, treinar outro visual preserva o registro',async t=>{
+  const brief={name:'Volta',city:'Salvador',appearance:'Luta livre',arena:'Barra',
+    simple1:'Disco',simple2:'Dois chutes',bar1:'Teleporte',bar2:'Onda'}
+  const {call}=await site(t,async input=>{
+    assert.deepEqual(input,brief)
+    return {design:require('../guests.js').find(g=>g.key==='rendeira').design,model:'test'}
+  },null,async()=>({model:'test',answer:JSON.stringify({framing:'rosto',look})}))
+  const {session}=await call('google',{idToken:'owner'})
+  const {ticket}=(await call('catalog',null,200,session)).json
+  const take=async ticket=>(await call('photo',{image:frame(),ticket},200,session)).json.photoStyle.token
+  const expired=await take(ticket),photoToken=await take(ticket)
+  await call('generate',{...brief,ticket,photoToken:expired},409,session)
+  await call('generate',{...brief,ticket,photoToken,adjust:{shape:'invalid'}},400,session)
+  const input={...brief,ticket,photoToken,adjust:{shape:'quadrado',glasses:'retangular'}}
+  const {json}=await call('generate',input,200,session)
+  assert.deepEqual(json.design.details,{...look.details,...input.adjust})
+  assert.equal(json.design.shirt,look.shirt)
+  const duplicate=await call('generate',{...input,ticket:json.ticket},200,session)
+  assert.equal(duplicate.json.unchanged,true)
+  await call('confirm',{token:json.token},200,session)
+  const previous=(await call('catalog')).json
+  assert.equal(previous.fighters.length,1)
+  assert.deepEqual(previous.fighters[0].design,json.design)
+  assert.ok(!JSON.stringify(previous).includes(photoToken))
+  await take((await call('catalog',null,200,session)).json.ticket)
+  await call('generate',input,409,session)
+  const next=(await call('catalog')).json
+  assert.deepEqual(previous.fighters,next.fighters)
+  assert.deepEqual(previous.stats,next.stats)
+})
+test('Falha técnica devolve a análise, recusa preserva a prévia aprovada',async t=>{
+  let mode='rosto'
+  const {call}=await site(t,async()=>{},null,async()=>{
+    if(mode==='erro')throw Error('falha interna')
+    return {model:'test',answer:JSON.stringify({framing:mode,look})}
+  })
+  const {session}=await call('google',{idToken:'owner'})
+  const state=async()=>(await call('catalog',null,200,session)).json
+  const {ticket}=await state()
+  const send=async status=>(await call('photo',{ticket,image:frame()},status,session)).json
+  const {photoStyle}=await send(200)
+  mode='erro'
+  assert.equal((await send(503)).photoRemaining,3)
+  mode='invalida'
+  assert.equal((await send(422)).photoRemaining,2)
+  assert.deepEqual((await state()).photoStyle,photoStyle)
+})
+test('A visão usa o mesmo teto do jogo e não grava a imagem no extrato',async t=>{
+  const db=openStore(':memory:')
+  t.after(()=>db.close())
+  let calls=0
+  const vision=require('../server/provider.cjs').transport(db,'mock',async(url,opts)=>{
+    calls++
+    const body=JSON.parse(opts.body)
+    assert.equal(body.store,false)
+    assert.equal(body.input[0].content[1].image_url,frame())
+    assert.equal(body.input[0].content[1].type,'input_image')
+    return Response.json({model:body.model,status:'completed',usage:{input_tokens:200,output_tokens:100},
+      output:[{type:'message',content:[{type:'output_text',text:'{}'}]}]})
+  })
+  const run=()=>vision('Visual',photo.schema,()=>{},frame())
+  await run()
+  const row=db.prepare('SELECT * FROM beta_spending').get()
+  assert.equal(row.nano_usd,70000)
+  assert.doesNotMatch(row.usage,/data:image/)
+  db.prepare('UPDATE beta_spending SET nano_usd=?').run(ceiling)
+  await assert.rejects(run(),{status:429})
+  assert.equal(calls,1)
 })

@@ -36,14 +36,19 @@ function reserve(db){
 function transport(db,key,request=fetch){
   if(!key)throw Error('Chave indisponível. Mantenha o criador desativado.')
   prepare(db)
-  return async (prompt,schema,report)=>{
+  return async (prompt,schema,report,image)=>{
     report({model})
     // Reuse the common power definition so the strict schema stays compact.
-    const moves=schema.properties.design.properties
-    schema.$defs={power:moves.simple1}
-    for(const k of slots)moves[k]={$ref:'#/$defs/power'}
-    const body=JSON.stringify({model,store:false,service_tier:'default',input:prompt,
-      max_output_tokens:maxOutput,text:{format:{type:'json_schema',name:'briga',strict:true,schema}}})
+    if(!image){
+      const moves=schema.properties.design.properties
+      schema.$defs={power:moves.simple1}
+      for(const k of slots)moves[k]={$ref:'#/$defs/power'}
+    }
+    const input=image?[{role:'user',content:[
+      {type:'input_text',text:prompt},{type:'input_image',image_url:image,detail:'high'}
+    ]}]:prompt
+    const body=JSON.stringify({model,store:false,service_tier:'default',input,
+      max_output_tokens:image?3500:maxOutput,text:{format:{type:'json_schema',name:'briga',strict:true,schema}}})
     validate(Buffer.byteLength(body)<=150000,'Simplifique as descrições para esta tentativa.',400)
     const id=reserve(db)
     const response=await request('https://api.openai.com/v1/responses',{
@@ -73,4 +78,4 @@ function generator(db,key=process.env.OPENAI_API_KEY,request=fetch){
   const run=(input,report,feedback,catalog)=>ai.generateOnce(input,report,feedback,catalog,call)
   return (input,report,catalog)=>ai.generate(input,report,run,catalog)
 }
-module.exports={generator,receipt,prepare,ceiling,hold}
+module.exports={generator,receipt,prepare,ceiling,hold,transport}
