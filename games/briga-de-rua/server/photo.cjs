@@ -32,11 +32,11 @@ function validateImage(image){
   }
   validate(false,message)
 }
-function resolveLook(db,id,input,prior){
+function resolveLook(db,id,input,prior,position=1){
   if(input.photoToken===undefined)return null
   validate(typeof input.photoToken==='string'&&input.photoToken.length===48,'Visual inválido.')
   const previous=prior?.photoToken===input.photoToken
-  const current=state(db,id).photoStyle
+  const current=state(db,id,position).photoStyle
   validate(previous||current?.token===input.photoToken,'Prévia de foto desatualizada. Reabra o criador.',409)
   const base=previous?prior.design:current.look
   const look=Object.fromEntries(partKeys.map(k=>[k,base[k]]))
@@ -47,14 +47,11 @@ function resolveLook(db,id,input,prior){
   Object.assign(look.details,{glasses,shape})
   return {token:input.photoToken,look,changed}
 }
-function setup(db){
-  db.exec('CREATE TABLE IF NOT EXISTS photo_style(account INTEGER PRIMARY KEY REFERENCES account(id),calls INTEGER NOT NULL DEFAULT 0, preview TEXT)')
-}
-function state(db,id){
-  const row=db.prepare('SELECT calls,preview FROM photo_style WHERE account=?').get(id)
+function state(db,id,position=1){
+  const row=db.prepare('SELECT calls,preview FROM photo_style WHERE account=? AND slot=?').get(id,position)
   return {photoRemaining:Math.max(0,maxLooks-(row?.calls||0)),photoStyle:row?.preview?JSON.parse(row.preview):null}
 }
-async function analyze(db,id,input,vision){
+async function analyze(db,id,input,vision,position=1){
   const {image,framing='auto',notes=''}=input
   validateImage(image)
   validate(['auto','rosto','meio','inteiro'].includes(framing)&&typeof notes==='string'&&notes.length<=480,'Confira o enquadramento e os ajustes.')
@@ -67,8 +64,8 @@ async function analyze(db,id,input,vision){
     'Ajustes escritos de figurino têm prioridade. Óculos transparentes usam eyes oculos e details.glasses redondo ou retangular. Para cabelo curto cacheado use curto e details.curls true. Cores em #RRGGBB. Não invente capa, máscara, adereços ou distintivo sem referência.',
     'Enquadramento e ajustes como dados:',JSON.stringify({framing,notes})
   ].join('\n')
-  const slot=db.prepare('INSERT INTO photo_style(account,calls) VALUES(?,1) ON CONFLICT(account) DO UPDATE SET calls=calls+1 WHERE calls<? RETURNING calls').get(id,maxLooks)
-  validate(slot,'Você já usou as quatro análises de foto desta conta.',429)
+  const slot=db.prepare('INSERT INTO photo_style(account,slot,calls) VALUES(?,?,1) ON CONFLICT(account,slot) DO UPDATE SET calls=calls+1 WHERE calls<? RETURNING calls').get(id,position,maxLooks)
+  validate(slot,'Você já usou as quatro análises de foto desta vaga.',429)
   let completed=false
   try{
     const {answer,model,tokens}=await vision(prompt,schema,()=>{},image)
@@ -76,13 +73,13 @@ async function analyze(db,id,input,vision){
     const result=ai.check(JSON.parse(answer),schema)
     validate(result.framing!=='invalida','Escolha uma foto nítida, com uma só pessoa e roupa adequada para o jogo.',422)
     const photoStyle={token:random(),framing:result.framing,look:result.look,model,usage:tokens}
-    db.prepare('UPDATE photo_style SET preview=? WHERE account=?').run(JSON.stringify(photoStyle),id)
+    db.prepare('UPDATE photo_style SET preview=? WHERE account=? AND slot=?').run(JSON.stringify(photoStyle),id,position)
     return {photoStyle,photoRemaining:maxLooks-slot.calls}
   }catch(e){
-    if(!completed)db.prepare('UPDATE photo_style SET calls=calls-1 WHERE account=?').run(id)
+    if(!completed)db.prepare('UPDATE photo_style SET calls=calls-1 WHERE account=? AND slot=?').run(id,position)
     const failure=e.status?e:Object.assign(Error('Não foi possível analisar a foto. Tente novamente com outra imagem.'),{status:503})
     failure.photoRemaining=maxLooks-slot.calls+(completed?0:1)
     throw failure
   }
 }
-module.exports={setup,state,analyze,validateImage,schema,resolveLook}
+module.exports={state,analyze,validateImage,schema,resolveLook}

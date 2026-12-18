@@ -5,11 +5,16 @@ const Creator=(()=>{
   const scope=()=>loading?'Carregando…':!connected?'Neste navegador':syncFailed?'Sem conexão':account.beta?'Torre · Geral':'Torre · Local'
   const box=()=>document.getElementById('workshop')
   const mine=()=>account.mine
-  async function request(op,body){
-    const res=await fetch('/api/briga/'+op,body===undefined?{}:{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:op==='tower'
+  const belongs=id=>id===mine()||account.slots?.some(s=>s.character===id)
+  const featured=()=>mine()??account.slots?.find(s=>s.character===player)?.character??account.slots?.find(s=>s.character)?.character
+  async function request(op,body,slot=account.slot){
+    const headers={}
+    if(slot>1&&['catalog','photo','generate','confirm','ratings'].includes(op))headers['X-Briga-Slot']=String(slot)
+    const res=await fetch('/api/briga/'+op,body===undefined?{headers}:{
+      method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:op==='tower'
     })
     const json=await res.json()
+    if(op==='catalog'&&res.ok)return json
     if(json.ticket)account.ticket=json.ticket
     if(Number.isInteger(json.photoRemaining))account.photoRemaining=json.photoRemaining
     if(Number.isInteger(json.remaining)){
@@ -24,7 +29,7 @@ const Creator=(()=>{
     $('towerScope').textContent=scope()
     $('towerNumbers').textContent=loading?'—':n+(n===1?' uso':' usos')+' · '+w+(w===1?' vitória':' vitórias')
     $('scoreCard').setAttribute('aria-label','Ver ranking da torre · '+scope()+' · '+$('towerNumbers').textContent)
-    $('community').classList.toggle('picked',id>=6&&id!==mine())
+    $('community').classList.toggle('picked',id>=6&&!belongs(id))
   }
   function stats(values){
     // Each response is a complete snapshot. Fighters with no entries have no SQL row.
@@ -52,15 +57,15 @@ const Creator=(()=>{
     wins[f.id]??=0;uses[f.id]??=0
     return f
   }
-  async function refresh(background=false){
+  async function refresh(background=false,slot=account.slot??1){
     await updates
-    const state=await request('catalog')
+    const state=await request('catalog',undefined,slot)
     if(background&&(fight||modal||busy||box().open&&!$('rankRows')))return
     connected=true
     account=state
     for(const sheet of state.fighters)if(!roster[sheet.id])insert(sheet)
     stats(state.stats)
-    $('createLabel').textContent=mine()?'Meu personagem':state.draft?'Minha prévia':'Crie seu personagem'
+    $('createLabel').textContent=state.slots?'Meus lutadores':mine()?'Meu personagem':state.draft?'Minha prévia':'Crie seu personagem'
     drawRoster()
     if(!fight)choose(player,true)
   }
@@ -112,23 +117,24 @@ const Creator=(()=>{
   }
   async function wait(button,label,fn){
     if(busy)return
-    const old=button.textContent
+    const caption=button.querySelector('b')||button
+    const old=caption.textContent
     const controls=box().querySelectorAll('button:enabled,input:enabled,textarea:enabled,select:enabled')
     busy=true
     for(const control of controls)control.disabled=true
     button.dataset.working='true'
-    button.textContent=label
+    caption.textContent=label
     $('workError').textContent=''
     box().setAttribute('aria-busy','true')
     try{await fn()}catch(error){
-      $('workError').textContent=error.message+(button.id==='generate'&&account.remaining===0?' Você usou todos os envios desta conta.':'')
+      $('workError').textContent=error.message+(button.id==='generate'&&account.remaining===0?' Você usou todos os envios desta vaga.':'')
       $('workError').scrollIntoView({block:'nearest'})
     }finally{
       busy=false
       for(const control of controls)control.disabled=false
       box().removeAttribute('aria-busy')
       delete button.dataset.working
-      button.textContent=old
+      caption.textContent=old
       if($('generate')&&account.remaining===0){
         $('generate').disabled=true
         $('generate').textContent='Limite atingido'
@@ -138,15 +144,15 @@ const Creator=(()=>{
   function googleButton(link=false,photo=false){
     if(!account.beta&&location.hostname!=='localhost'){
       $('googleLogin').textContent='Abrir criador em localhost'
-      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+(photo?'?foto=1':'?v=2.13.1&criar=1'))
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+(photo?'?foto=1':'?v=2.14.0&criar=1'))
       return
     }
     GoogleLogin.prepare().catch(()=>{})
     $('googleLogin').onclick=()=>wait($('googleLogin'),'Aguardando o Google…',async()=>{
       const idToken=await GoogleLogin.signIn()
       await request(link?'link-google':'google',{idToken})
-      await refresh()
-      home(false,photo)
+      await refresh(false,1)
+      await enterCreator(photo)
     })
   }
   function login(legacy=false,photo=false){
@@ -163,15 +169,15 @@ const Creator=(()=>{
         const data=Object.fromEntries(new FormData(e.target))
         wait($('join'),'Entrando…',async()=>{
           await request('login',data)
-          await refresh()
-          home(false,photo)
+          await refresh(false,1)
+          await enterCreator(photo)
         })
       }
       return
     }
     page(photo?'Testar minha foto':'Crie seu personagem',
       (photo?'<p>Entre com a conta do seu lutador. Você pode testar outro visual no treino sem alterar o personagem ou gastar uma edição.</p>':
-        '<p>Entre para criar e testar seu lutador. Cada conta tem uma vaga, uma geração inicial e três edições.</p>')+
+        '<p>Entre para criar e testar seu lutador. Cada vaga inclui uma geração inicial e três edições.</p>')+
       '<button id="googleLogin" class="primary">Entrar com Google</button>'+
       (account.beta?'<p class="note">Na beta, a criação com IA é exclusiva para convidados. Você pode jogar e enviar sugestões sem entrar.</p>':location.hostname==='localhost'?
         '<p class="note">Já criou um lutador neste Mac? Acesse sua conta local antes do primeiro login com Google para manter seu progresso.</p>'+
@@ -188,6 +194,11 @@ const Creator=(()=>{
     googleButton(true,photo)
   }
   function identity(photo=false){
+    if($('allSlots'))$('allSlots').onclick=()=>wait($('allSlots'),'Abrindo…',async()=>{
+      await refresh()
+      if(account.slots)collection()
+      else home()
+    })
     $('signout').onclick=()=>wait($('signout'),'Saindo…',async()=>{
       await request('logout',{})
       await refresh()
@@ -200,9 +211,44 @@ const Creator=(()=>{
     if(!account.draft)return left===1?'Último envio':left+' envios restantes'
     return 'Edições restantes · '+left+' de 3'
   }
-  const identityRow=()=>'<div class="identity"><span>'+(account.verified?'Google · ':'Conta local · ')+account.login.replace(/^google:/,'')+'</span>'+
-    (mine()||account.beta&&!account.creatorEnabled?'':'<strong id="editBudget" aria-live="polite">'+budget()+'</strong>')+
+  const identityRow=(overview=false)=>'<div class="identity">'+
+    (account.slots&&!overview?'<button id="allSlots">‹ Meus lutadores · Vaga '+account.slot+'</button>':'<span>'+(account.verified?'Google · ':'Conta local · ')+account.login.replace(/^google:/,'')+'</span>')+
+    (overview||mine()||account.beta&&!account.creatorEnabled?'':'<strong id="editBudget" aria-live="polite">'+budget()+'</strong>')+
     '<button id="signout">Sair da conta</button></div>'
+  async function enterCreator(photo=false){
+    const target=Number(new URLSearchParams(location.search).get('vaga'))
+    if(photo&&account.slots?.some(s=>s.number===target)&&target!==account.slot)await refresh(false,target)
+    if(!photo&&account.slots)return collection()
+    home(false,photo)
+  }
+  function collection(){
+    const slots=account.slots
+    const registered=slots.filter(s=>s.character).length
+    const first=slots.find(s=>!s.character&&!s.draft)
+    page('Meus lutadores',identityRow(true)+
+      '<div class="slotIntro"><b>'+registered+' de '+slots.length+' registrados</b>'+
+      (first&&canUsePhoto()?'<button id="newPhoto">Criar com foto</button>':'')+'</div>'+
+      '<div class="slotGrid">'+slots.map(({number,character,draft})=>{
+        const f=roster[character]
+        const status=f?'Registrado':draft?'Prévia privada':'Vaga livre'
+        const count=uses[character]||0,victories=wins[character]||0
+        const info=f?count+(count===1?' uso · ':' usos · ')+victories+(victories===1?' vitória':' vitórias'):draft?'Continuar prévia':'Criar lutador'
+        return '<button class="slotCard '+(f?'registered':draft?'unpublished':'empty')+'" data-slot="'+number+'">'+
+          (f?makePortrait(f):'<span class="slotIcon" aria-hidden="true">'+(draft?'✎':'＋')+'</span>')+
+          '<span><small>0'+number+' · '+status+'</small><b>'+(f?.name||draft||info)+'</b>'+
+          (f||draft?'<small>'+info+'</small>':'')+'</span>'+icon('next')+'</button>'
+      }).join('')+'</div>'+
+      '<p class="note">Cada vaga tem sua própria ficha, quatro análises de foto e três edições após a primeira geração. Só os lutadores registrados aparecem na comunidade.</p>',true)
+    identity()
+    function selectSlot(button,number,photo=false){
+      wait(button,'Abrindo…',async()=>{
+        await refresh(false,number)
+        home(false,photo)
+      })
+    }
+    for(const b of box().querySelectorAll('[data-slot]'))b.onclick=()=>selectSlot(b,Number(b.dataset.slot))
+    if($('newPhoto'))$('newPhoto').onclick=()=>selectSlot($('newPhoto'),first.number,true)
+  }
   const fields=[
     ['name','Nome de luta','Ex. Trovão',16],
     ['city','Cidade','Ex. Recife • PE',32],
@@ -280,7 +326,7 @@ const Creator=(()=>{
       wait($('generate'),'Criando o lutador e programando os golpes…',async()=>{
         account.draft=await request('generate',{...data,ticket:account.ticket,preview:account.draft?.token})
         if(!account.draft.unchanged)delete account.previous
-        $('createLabel').textContent='Minha prévia'
+        $('createLabel').textContent=account.slots?'Meus lutadores':'Minha prévia'
         home()
       })
     }
@@ -412,7 +458,7 @@ const Creator=(()=>{
       f.moves.map(m=>'<div class="skillRow"><b>'+m.name+tag(m)+'<small>'+(m.detail||types[m.kind]||m.kind)+' · '+(['Livre','1 barra','2 barras'][m.cost])+'</small></b>'+keys(m.command)+'</div>').join('')+'</div></div>'+
       (saved?'<button id="useMine" class="primary">Escolher meu lutador</button>':
         (account.previous?'<button id="compareDraft">'+(draft.repaired?'Ver '+account.previous.design.bar2.name:draft.design.simple1.steps?'Ver prévia antiga':'Ver novos poderes')+'</button>':'')+
-        (account.previous&&draft.repaired?'<p class="note">Teste as duas versões sem gastar edições. Ao editar ou registrar, você fica com a versão escolhida.</p>':usage)+'<p class="note">Ao registrar, seu lutador fica disponível na comunidade e ocupa a única vaga da conta. As descrições ficam privadas.</p>'+
+        (account.previous&&draft.repaired?'<p class="note">Teste as duas versões sem gastar edições. Ao editar ou registrar, você fica com a versão escolhida.</p>':usage)+'<p class="note">Ao registrar, seu lutador ocupa esta vaga e entra na comunidade. As descrições ficam privadas.</p>'+
         '<div class="reviewButtons"><button class="ghost" id="revise"'+(account.remaining===0?' disabled>Sem edições':'>Editar descrições')+'</button><button class="ghost" id="trialRun">Testar no treino</button>'+ 
         '<button class="primary" id="confirmFighter">Registrar lutador</button></div>'),true)
     identity()
@@ -479,7 +525,7 @@ const Creator=(()=>{
     return Briga.fromDesign({...sheet,id:roster.length})
   }
   function community(){
-    const others=roster.filter(f=>f.design&&f.id!==mine())
+    const others=roster.filter(f=>f.design&&!belongs(f.id))
     const demos=TrainingGuests.map(guest)
     page('Comunidade',(others.length?'<p>Escolha um lutador criado por outro jogador.</p><div id="others">'+
       others.map(f=>'<button data-other="'+f.id+'" class="rival">'+portrait(f.id)+'<div>'+f.name+'<small>'+f.city+' · '+f.style+'</small></div>'+icon('next')+'</button>').join('')+'</div>':
@@ -576,9 +622,9 @@ const Creator=(()=>{
     if(sample)ready.then(()=>{
       if(!fight&&!box().open&&!modal)startTrial(guest(sample),community)
     })
-    $('createFighter').onclick=()=>open(()=>connected?home():offline())
+    $('createFighter').onclick=()=>open(()=>connected?enterCreator():offline())
     if(!sample&&(photo||params.get('criar')==='1'))ready.then(()=>{
-      if(!fight&&!modal&&!box().open)connected?home(false,photo):offline()
+      if(!fight&&!modal&&!box().open)connected?enterCreator(photo).catch(offline):offline()
     })
     $('suggestions').onclick=()=>open(suggestions)
     $('community').onclick=()=>open(community)
@@ -596,5 +642,5 @@ const Creator=(()=>{
       if(!box().open&&$('sourceTile'))box().replaceChildren()
     }
   }
-  return {init,numbers,portrait:makePortrait,mine,beforeTower,enterTower,victory,leaveTrial,testing:()=>!!trial,guestTrial:()=>trial?.back===community}
+  return {init,numbers,portrait:makePortrait,mine:featured,beforeTower,enterTower,victory,leaveTrial,testing:()=>!!trial,guestTrial:()=>trial?.back===community}
 })()

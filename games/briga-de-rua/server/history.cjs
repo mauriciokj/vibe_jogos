@@ -21,10 +21,6 @@ function setup(db){
       review TEXT NOT NULL DEFAULT 'pendente' CHECK(review IN ('pendente','ok','ajustar')), reviewed_at INTEGER);
     CREATE INDEX IF NOT EXISTS prompt_time ON prompt_history(created_at);
     CREATE INDEX IF NOT EXISTS prompt_account ON prompt_history(account,created_at);
-    CREATE TABLE IF NOT EXISTS revision_history(account INTEGER PRIMARY KEY REFERENCES revision(account) ON DELETE CASCADE,
-      entry INTEGER NOT NULL REFERENCES prompt_history(id) ON DELETE CASCADE);
-    CREATE TABLE IF NOT EXISTS draft_history(account INTEGER PRIMARY KEY REFERENCES draft(account) ON DELETE CASCADE,
-      entry INTEGER NOT NULL REFERENCES prompt_history(id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS power_rating(
       account INTEGER NOT NULL REFERENCES account(id), version TEXT NOT NULL,
       slot TEXT NOT NULL CHECK(slot IN ('simple1','simple2','bar1','bar2')), move_name TEXT NOT NULL,
@@ -34,11 +30,11 @@ function setup(db){
     CREATE INDEX IF NOT EXISTS rating_entry ON power_rating(entry);`)
   prune(db)
 }
-function history(db){
+function history(db,position=1){
   const stmt=sql=>db.prepare(sql)
   function ticket(account,session){
     const {revision}=stmt('SELECT revision FROM google_identity WHERE account=?').get(account)
-    return createHmac('sha256',session).update(account+'-'+revision).digest('hex')
+    return createHmac('sha256',session).update(account+'-'+revision+'-'+position).digest('hex')
   }
   function reserve(account,session,provided,requested,sent,limit,reason){
     return transaction(db,()=>{
@@ -47,8 +43,8 @@ function history(db){
       const recent=stmt('SELECT count(*) AS n FROM prompt_history WHERE account=? AND created_at>?').get(account,now-60000)
       validate(recent.n<10,'Muitas tentativas. Aguarde um minuto.',429)
       if(sent){
-        const reserved=stmt(`INSERT INTO creator_usage(account,calls) VALUES (?,1)
-          ON CONFLICT(account) DO UPDATE SET calls=calls+1 WHERE calls<? RETURNING calls`).get(account,limit)
+        const reserved=stmt(`INSERT INTO creator_usage(account,slot,calls) VALUES (?,?,1)
+          ON CONFLICT(account,slot) DO UPDATE SET calls=calls+1 WHERE calls<? RETURNING calls`).get(account,position,limit)
         validate(reserved,'Limite de três edições atingido.',429)
       }
       const entry=stmt(`INSERT INTO prompt_history(account,created_at,requested,sent,status,reason,finished_at,charged)
@@ -67,21 +63,21 @@ function history(db){
     transaction(db,()=>{
       const badges=require('./library.cjs').publish(db,draft.design)
       if(Object.keys(badges).length)draft.mechanics=badges
-      stmt('INSERT OR REPLACE INTO draft VALUES (?,?)').run(account,JSON.stringify(draft))
-      stmt('INSERT INTO draft_history VALUES (?,?)').run(account,entry)
+      stmt('INSERT OR REPLACE INTO draft(account,slot,body) VALUES (?,?,?)').run(account,position,JSON.stringify(draft))
+      stmt('INSERT INTO draft_history(account,slot,entry) VALUES (?,?,?)').run(account,position,entry)
       finish(entry,{...draft,status:'ready',blocked})
     })
   }
   function fail(entry,account,metadata,error){
     const charged=error.status===422
     transaction(db,()=>{
-      if(!charged)stmt('UPDATE creator_usage SET calls=calls-1 WHERE account=?').run(account)
+      if(!charged)stmt('UPDATE creator_usage SET calls=calls-1 WHERE account=? AND slot=?').run(account,position)
       finish(entry,{...metadata,status:charged?'rejected':'failed',reason:charged?error.message:'Falha técnica'})
     })
   }
   function draftEntry(account,alternate){
     const source=alternate?'revision_history':'draft_history'
-    return stmt('SELECT entry FROM '+source+' WHERE account=?').get(account)?.entry??null
+    return stmt('SELECT entry FROM '+source+' WHERE account=? AND slot=?').get(account,position)?.entry??null
   }
   // A parallel preview can have a different prompt even when the move names match.
   // Keep its identity independent of the review log, which expires after 90 days.
@@ -115,7 +111,7 @@ function history(db){
   function registered(account,id,alternate,token){
     stmt('UPDATE prompt_history SET character_id=? WHERE id=?').run(id,draftEntry(account,alternate))
     stmt('UPDATE power_rating SET version=? WHERE account=? AND version=?').run('c:'+id,account,'d:'+digest(token))
-    stmt('DELETE FROM draft WHERE account=?').run(account)
+    stmt('DELETE FROM draft WHERE account=? AND slot=?').run(account,position)
   }
   return {ticket,reserve,save,fail,registered,ratings}
 }

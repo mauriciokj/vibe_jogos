@@ -13,6 +13,7 @@ const ai=require('./ai.cjs')
 const playtest=require('./playtest.cjs')
 const content=require('./content.cjs')
 const photo=require('./photo.cjs')
+const slots=require('./slots.cjs')
 const maxCalls=4 // First preview, then up to three edits per account.
 const originals=require('../combat.js').roster.map(f=>f.name)
 const base='/games/briga-de-rua/'
@@ -25,16 +26,11 @@ function openStore(file){
     PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS account(id INTEGER PRIMARY KEY,login TEXT NOT NULL UNIQUE,salt TEXT NOT NULL,secret BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS session(token TEXT PRIMARY KEY,account INTEGER REFERENCES account(id),expires INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS draft(account INTEGER PRIMARY KEY REFERENCES account(id),body TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS creator_usage(account INTEGER PRIMARY KEY REFERENCES account(id),calls INTEGER NOT NULL CHECK(calls>=0));
-    INSERT OR IGNORE INTO creator_usage(account,calls) SELECT account,1 FROM draft;
-    CREATE TABLE IF NOT EXISTS revision(account INTEGER PRIMARY KEY REFERENCES draft(account) ON DELETE CASCADE,base TEXT NOT NULL,body TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS character(id INTEGER PRIMARY KEY,owner INTEGER UNIQUE REFERENCES account(id),name TEXT COLLATE NOCASE UNIQUE,city TEXT,design TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS run(id TEXT PRIMARY KEY,fighter INTEGER NOT NULL,stage INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS victory(run TEXT REFERENCES run(id),enemy INTEGER NOT NULL,PRIMARY KEY(run,enemy));`)
   auth.setup(db)
   beta.setup(db)
-  photo.setup(db)
+  slots.setup(db)
   history.setup(db)
   library.setup(db)
   return db
@@ -63,11 +59,10 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
   if(!production&&!generate)generate=(input,report,catalog)=>ai.generate(input,report,undefined,catalog)
   const accounts=auth.accounts(db,verifyToken,production)
   const limit=beta.limiter()
-  const log=history.history(db)
   const stmt=sql=>db.prepare(sql)
   const list=()=>stmt('SELECT '+publicFields+' FROM character ORDER BY id').all().map(row=>({...row,design:JSON.parse(row.design)}))
   const stats=()=>stmt('SELECT fighter, count(DISTINCT run.id) AS uses, count(victory.enemy) AS wins FROM run LEFT JOIN victory ON run.id=victory.run GROUP BY fighter').all()
-  const owner=id=>stmt('SELECT id FROM character WHERE owner=?').get(id)?.id
+  const owner=(id,position)=>stmt('SELECT id FROM character WHERE owner=? AND slot=?').get(id,position)?.id
   const valid=id=>Number.isSafeInteger(id)&&id>=0&&(id<6||!!stmt('SELECT 1 FROM character WHERE id=?').get(id))
   function requireFreeName(candidate){
     const names=originals.concat(stmt('SELECT name FROM character').all().map(row=>row.name))
@@ -75,15 +70,15 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
   }
   // A new generator may offer a parallel preview for an existing private draft.
   // Both are tied to its token and discarded on edit or registration.
-  function previews(uid){
-    const row=stmt('SELECT body FROM draft WHERE account=?').get(uid)
+  function previews(uid,position){
+    const row=stmt('SELECT body FROM draft WHERE account=? AND slot=?').get(uid,position)
     if(!row)return {}
     const draft=JSON.parse(row.body)
-    const other=stmt('SELECT body FROM revision WHERE account=? AND base=?').get(uid,draft.token)
-    if(!other)return {draft:{...draft,remaining:remaining(uid)}}
-    return {draft:{brief:draft.brief,...JSON.parse(other.body),remaining:remaining(uid)},previous:{...draft,remaining:remaining(uid)}}
+    const other=stmt('SELECT body FROM revision WHERE account=? AND slot=? AND base=?').get(uid,position,draft.token)
+    if(!other)return {draft:{...draft,remaining:remaining(uid,position)}}
+    return {draft:{brief:draft.brief,...JSON.parse(other.body),remaining:remaining(uid,position)},previous:{...draft,remaining:remaining(uid,position)}}
   }
-  const remaining=uid=>Math.max(0,maxCalls-(stmt('SELECT calls FROM creator_usage WHERE account=?').get(uid)?.calls||0))
+  const remaining=(uid,position)=>Math.max(0,maxCalls-(stmt('SELECT calls FROM creator_usage WHERE account=? AND slot=?').get(uid,position)?.calls||0))
   const pending=new Set()
   let lastGeneration=0
   let queue=Promise.resolve()
@@ -110,12 +105,19 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
     const pattern=production?/(?:^|; *)__Host-briga_session=([a-f0-9]{48})(?:;|$)/:/(?:^|; *)briga_session=([a-f0-9]{48})(?:;|$)/
     const session=digest((req.headers.cookie||'').match(pattern)?.[1]||'')
     const user=accounts.find(session)
+    const slotRequest=['catalog','photo','generate','ratings','confirm'].includes(op)
+    const total=slotRequest&&user?.verified?slots.capacity(db,user.id):1
+    const requested=slotRequest&&user?.verified?req.headers['x-briga-slot']??'1':'1'
+    validate(/^[1-6]$/.test(requested)&&Number(requested)<=total,'Essa vaga não está liberada para esta conta.',403)
+    const position=Number(requested),log=history.history(db,position)
     const ticket=()=>user?.verified?log.ticket(user.id,session):undefined
     if(op==='catalog'){
       if(production)beta.visitor(req,res)
       const access=production?{beta:true,generationOnline:!!generate,creatorEnabled:!!generate&&beta.allowed(db,user,allow)}:{}
-      const visual=vision&&user?.verified&&(!production||access.creatorEnabled)?photo.state(db,user.id):{}
-      return {...access,...visual,login:user?.login,verified:!!user?.verified,ticket:ticket(),mine:user&&owner(user.id),...(user?{...previews(user.id),remaining:remaining(user.id)}:{}),fighters:list(),stats:stats()}
+      const visual=vision&&user?.verified&&(!production||access.creatorEnabled)?photo.state(db,user.id,position):{}
+      const personal=user?{...previews(user.id,position),mine:owner(user.id,position),remaining:remaining(user.id,position),
+        ...(total>1?{slot:position,slots:slots.list(db,user.id,total)}:{})}:{}
+      return {...access,...visual,...personal,login:user?.login,verified:!!user?.verified,ticket:ticket(),fighters:list(),stats:stats()}
     }
     if(op==='ranking')return stats()
     if(op==='tower'){
@@ -142,11 +144,11 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
       validate((token===undefined)!==(character===undefined),'Indique uma prévia ou um lutador registrado.')
       if(character!==undefined){
         validate(Number.isSafeInteger(character),'Lutador inválido.')
-        const saved=stmt('SELECT design FROM character WHERE id=? AND owner=?').get(character,uid)
+        const saved=stmt('SELECT design FROM character WHERE id=? AND owner=? AND slot=?').get(character,uid,position)
         validate(saved,'Reabra seu personagem para avaliar.',409)
         return log.ratings(uid,{character,design:JSON.parse(saved.design)},ratings)
       }
-      const {draft,previous}=previews(uid)
+      const {draft,previous}=previews(uid,position)
       const selected=previous&&token===previous.token?previous:draft
       validate(selected&&token===selected.token,'Prévia desatualizada. Reabra o criador.',409)
       return log.ratings(uid,{token,design:selected.design,alternate:previous&&selected===draft},ratings)
@@ -160,13 +162,13 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
       validate(input.ticket===ticket(),'Reabra o criador e tente novamente.',409)
       validate(!pending.has(uid)&&pending.size<(production?3:1),'O criador está ocupado. Aguarde um instante.',429)
       pending.add(uid)
-      try{return await queued(()=>photo.analyze(db,uid,input,vision))}finally{pending.delete(uid)}
+      try{return await queued(()=>photo.analyze(db,uid,input,vision,position))}finally{pending.delete(uid)}
     }
-    validate(owner(uid)===undefined,'Esta conta já tem um lutador.',409)
+    validate(owner(uid,position)===undefined,'Esta vaga já tem um lutador.',409)
     if(op==='generate'){
-      const {draft:current,previous}=previews(uid)
+      const {draft:current,previous}=previews(uid,position)
       const prior=previous&&input.preview===previous.token?previous:current
-      const selected=photo.resolveLook(db,uid,input,prior)
+      const selected=photo.resolveLook(db,uid,input,prior,position)
       const requested=clean(input)
       requireFreeName(requested.name)
       validate(input.ticket===ticket(),'Envio desatualizado. Reabra o criador.',409)
@@ -174,13 +176,13 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
       try{prepared=content.prepare(requested,prior)}catch(error){
         if(error.status!==422)throw error
         log.reserve(uid,session,input.ticket,requested,null,maxCalls,error.message)
-        throw Object.assign(error,{remaining:remaining(uid),ticket:ticket()})
+        throw Object.assign(error,{remaining:remaining(uid,position),ticket:ticket()})
       }
       const {brief,blocked}=prepared
       if(prior&&!selected?.changed&&prior.photoToken===selected?.token&&Object.keys(brief).every(k=>brief[k]===prior.brief[k])){
-        return {...prior,remaining:remaining(uid),unchanged:true,ticket:ticket()}
+        return {...prior,remaining:remaining(uid,position),unchanged:true,ticket:ticket()}
       }
-      if(!remaining(uid))throw Object.assign(Error('Limite de três edições atingido.'),{status:429,remaining:0})
+      if(!remaining(uid,position))throw Object.assign(Error('Limite de três edições atingido.'),{status:429,remaining:0})
       validate(!pending.has(uid)&&pending.size<(production?3:1)&&(production||Date.now()-lastGeneration>=cooldown),
         'O criador está ocupado. Aguarde um instante.',429)
       const entry=log.reserve(uid,session,input.ticket,requested,brief,maxCalls)
@@ -194,26 +196,26 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
         if(selected)Object.assign(design,selected.look)
         ai.check(design)
         playtest(design)
-        validate(!owner(uid),'Esta conta já tem um lutador.',409)
+        validate(!owner(uid,position),'Esta vaga já tem um lutador.',409)
         const draft={token:random(),brief,design,usage,model,...(selected?{photoToken:selected.token}:{})}
         log.save(entry,uid,draft,content.slots.filter(k=>content.refused(design[k])))
-        return {...draft,remaining:remaining(uid),ticket:ticket()}
+        return {...draft,remaining:remaining(uid,position),ticket:ticket()}
       }catch(error){
         log.fail(entry,uid,metadata,error)
         const failure=error.status?error:Object.assign(Error('A geração não terminou. Confira a conexão e tente novamente.'),{status:503})
-        throw Object.assign(failure,{remaining:remaining(uid),ticket:ticket()})
+        throw Object.assign(failure,{remaining:remaining(uid,position),ticket:ticket()})
       }finally{pending.delete(uid)}
     }
     if(op==='confirm'){
-      const {draft,previous}=previews(uid)
+      const {draft,previous}=previews(uid,position)
       validate(draft&&!pending.has(uid),'Gere a prévia antes de registrar.',409)
       const {token,brief,design}=previous&&input.token===previous.token?previous:draft
       validate(token===input.token,'Prévia desatualizada. Reabra o criador.',409)
       ai.check(design)
       requireFreeName(brief.name)
       return transaction(db,()=>{
-        const result=stmt('INSERT OR IGNORE INTO character(id,owner,name,city,design) SELECT COALESCE(MAX(id),5)+1,?,?,?,? FROM character')
-          .run(uid,brief.name,brief.city,JSON.stringify(design))
+        const result=stmt('INSERT OR IGNORE INTO character(id,owner,slot,name,city,design) SELECT COALESCE(MAX(id),5)+1,?,?,?,?,? FROM character')
+          .run(uid,position,brief.name,brief.city,JSON.stringify(design))
         validate(result.changes,'Nome em uso ou personagem já cadastrado.',409)
         log.registered(uid,result.lastInsertRowid,previous&&input.token===draft.token,token)
         return {id:result.lastInsertRowid}

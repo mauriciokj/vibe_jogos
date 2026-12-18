@@ -1,4 +1,4 @@
-# Briga de Rua · v2.13.1
+# Briga de Rua · v2.14.0
 
 ## Beta pública
 
@@ -6,7 +6,7 @@
 
 O balão **Sugestões** recebe ideias, problemas, comentários de equilíbrio e pedidos sobre o criador. Visitantes também podem enviar. As mensagens ficam privadas por 90 dias no banco ativo. O servidor limita envios e não armazena IP ou conta na sugestão. O comando `node server/review.cjs sugestoes` mostra as últimas 100 mensagens a quem tem acesso ao banco.
 
-A criação paga fica desligada por padrão. Quando ativada, exige login Google e convite da beta. Cada conta tem uma criação e três edições. A fila tem no máximo três solicitações, com uma em execução por vez. Uma solicitação pode usar até duas chamadas. A configuração local continua usando o Codex do Mac.
+A criação paga fica desligada por padrão. Quando ativada, exige login Google e convite da beta. Cada conta começa com uma vaga. Cada vaga inclui uma criação e três edições. A fila tem no máximo três solicitações, com uma em execução por vez. Uma solicitação pode usar até duas chamadas. A configuração local continua usando o Codex do Mac.
 
 ## Visual por foto
 
@@ -15,16 +15,18 @@ O [Giro](https://brigaderua.flowofdevelopment.com/?treino=giro) é uma demonstra
 - Abra [Testar minha foto](https://brigaderua.flowofdevelopment.com/?foto=1) com a conta convidada. Se estiver com outro login, use **Trocar conta Google**. Na seleção, o atalho fica no topo de **Meu personagem**. Mesmo com a vaga ocupada e sem edições, você pode usar seu saldo de fotos para treinar em privado. Em uma conta convidada sem lutador, a foto vai para o formulário de criação.
 - Selecione uma foto sua ou autorizada, de até 16 MB. O enquadramento é automático ou manual. Um retrato orienta o rosto e o cabelo. Meio corpo acrescenta a parte de cima da roupa. Corpo inteiro inclui o porte, a calça e os calçados. Use os ajustes para descrever o que falta ou trocar o figurino. A prévia é uma interpretação em peças estilizadas do jogo.
 - Só **Montar visual** envia a imagem, reduzida e recodificada no navegador. Na beta a API da OpenAI recebe a cópia com `store: false`. Consulte as [regras de retenção do provedor](https://developers.openai.com/api/docs/guides/your-data). O jogo não grava a foto no SQLite, no histórico de prompts nem na ficha pública. No Mac o Codex usa um JPEG temporário removido após a execução.
-- Há quatro análises por conta, separadas da geração e das três edições. Uma recusa de conteúdo também usa análise. A prévia mais recente pode ser reaberta sem reenviar a imagem. Girar, ampliar, ajustar o rosto e a armação e testar o lutador não consomem análises.
+- Há quatro análises por vaga, separadas da geração e das três edições. Uma recusa de conteúdo também usa análise. A prévia mais recente pode ser reaberta sem reenviar a imagem. Girar, ampliar, ajustar o rosto e a armação e testar o lutador não consomem análises.
 - **Usar este visual** leva a aparência para o formulário de estilo, cenário e especiais. Em uma conta já registrada, **Testar no treino** usa os golpes existentes e mantém a ficha pública e o ranking intactos.
 
-## Ideia para testar depois da beta
+## Meus lutadores
 
-Manter um lutador grátis e oferecer vagas permanentes por compra avulsa. Avaliar R$ 4,90 por uma ou R$ 9,90 por três. Em **Meus lutadores**, cada vaga teria nome, visual livre por texto ou foto, quatro poderes, arena, cota de IA própria e estatísticas independentes. O jogador escolheria um favorito para a seleção. Ajustes manuais de peças e cores seriam livres. Aplicar os mesmos limites de combate e moderação a todos.
+Contas com vagas extras abrem [Meus lutadores](https://brigaderua.flowofdevelopment.com/?criar=1). Escolha uma vaga para iniciar um personagem por texto ou foto. **Criar com foto** abre a primeira vaga livre. Para abrir a foto de uma vaga específica use, por exemplo, [a segunda vaga](https://brigaderua.flowofdevelopment.com/?foto=1&vaga=2). Em uma vaga registrada, a foto muda apenas o treino privado.
 
-Antes de cobrar, medir quantas contas registram o primeiro lutador e querem uma nova vaga. Estimar custos com tentativas, taxas e suporte. Para implementar, separar os rascunhos e cotas por vaga, migrar a unicidade do dono sem mudar os IDs existentes e liberar vagas uma única vez por pagamento confirmado no servidor. Esta versão continua com uma vaga e sem pagamentos.
+Cada vaga guarda sua própria prévia, visual, golpes, arena e saldo de criação. Ao registrar o lutador, a ficha passa a ter um ID público com estatísticas próprias. Para trocar o lutador exibido ao lado dos originais, abra sua ficha e clique em **Escolher meu lutador**.
 
-## Testar no Mac · v2.13.1
+O pacote máximo em teste inclui cinco vagas de cortesia além da primeira. As mesmas regras de combate e moderação valem para todos. A concessão é feita no servidor, sem processar pagamentos. Preços a avaliar em uma etapa futura incluem R$ 4,90 por uma vaga extra, R$ 9,90 por três e R$ 14,90 por cinco.
+
+## Testar no Mac · v2.14.0
 
 O login do jogo usa uma chave web própria do Firebase. Configure `BRIGA_FIREBASE_WEB_KEY` em `server/.env.firebase` (ignorado pelo Git) ou no ambiente. Para testar o login, use `http://localhost:5191`. A API do jogo entrega somente o identificador público do navegador. O segredo da OpenAI permanece no servidor.
 
@@ -32,12 +34,12 @@ Na raiz de Jogos, instale as dependências uma vez com `npm ci --prefix games/br
 
 Para experimentar os lutadores do vídeo sem gastar uma edição, acesse **Comunidade → Testar no treino** ou abra diretamente o [Farol](http://localhost:5191/games/briga-de-rua/?treino=farol) ou a [Cadência](http://localhost:5191/games/briga-de-rua/?treino=cadencia).
 
-1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.13.1&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
+1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.14.0&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
 2. Preencha nome, cidade, aparência, arena, dois especiais livres e dois especiais de barra. Clique em **Gerar com Codex**.
 3. Confira o visual, a arena, as quatro sequências e o consumo de tokens. **Testar no treino** já dá duas barras. Use **B** para recarregar e **P → Voltar à prévia** para avaliar, editar ou registrar.
 4. **Registrar lutador** ocupa a vaga da conta e publica apenas a ficha jogável nesta instalação. Até registrar, a prévia é privada e pode ser substituída. Depois, o cartão fica à esquerda dos originais. **Comunidade** lista os demais criados e pode ser usada sem login.
 
-Cada conta tem uma primeira geração e até **três edições**. O servidor reserva o envio antes de chamar o modelo e guarda o contador no SQLite. Testar, abrir de novo ou enviar a mesma prévia não gasta uma edição. Uma resposta do modelo que rejeite a ideia também conta. Erros de validação local e falhas de conexão não descontam tentativas. Ao atingir o limite, a última prévia ainda pode ser testada e registrada. Prévia existente antes da v2.5.2 conta como a primeira geração.
+Cada vaga tem uma primeira geração e até **três edições**. O servidor reserva o envio antes de chamar o modelo e guarda o contador no SQLite. Testar, abrir de novo ou enviar a mesma prévia não gasta uma edição. Uma resposta do modelo que rejeite a ideia também conta. Erros de validação local e falhas de conexão não descontam tentativas. Ao atingir o limite, a última prévia ainda pode ser testada e registrada. Prévia existente antes da v2.5.2 conta como a primeira geração.
 
 O criador filtra termos explícitos e pede ao modelo uma análise de contexto para o perfil e para cada golpe. Se houver conteúdo sexual ou escatológico no nome, na cidade, na aparência ou no cenário, o usuário deve corrigir a descrição. Em uma prévia gerada, cada poder bloqueado perde sua vaga definitivamente. O comando mantém o custo em barras e só faz o lutador olhar para a câmera e balançar o indicador. Nas edições, a ficha conserva os golpes cujas descrições ficaram iguais. A moderação automática pode errar e precisará de avaliação antes de abrir o cadastro ao público.
 
@@ -156,7 +158,7 @@ Na prévia, os tokens correspondem à execução pelo Codex. Para estimar o pre�
 ## Decisões de produto de Maurício
 
 - Qualquer pessoa poderá consultar o elenco público e jogar com um lutador já cadastrado, mesmo sem criar o próprio. Os seis originais vão continuar disponíveis.
-- O login será obrigatório antes de gerar ou cadastrar um personagem. Cada conta poderá registrar **um único lutador**.
+- O login será obrigatório antes de gerar ou cadastrar um personagem. Cada vaga permite registrar um lutador.
 - O jogador descreverá a aparência, a personalidade e o funcionamento dos golpes especiais. A IA do jogo vai transformar a descrição num lutador com dois especiais de sequência, um de uma barra e um de duas barras.
 - Depois do registro, o lutador ficará disponível para qualquer pessoa escolher nas disputas online.
 - No modo desafio, o jogador enfrentará todos os outros lutadores cadastrados. A torre vai do menor ao maior número de vitórias de cada personagem. A posição mais alta é de quem mais venceu.
@@ -179,7 +181,7 @@ Manter a modelagem por código no Three.js, como nos seis lutadores originais. A
 
 ## Proposta de implementação
 
-1. Levar a autenticação Google do protótipo para o servidor online. Conferir a sessão no servidor **antes** de iniciar a geração e também na confirmação. Impor uma chave única de proprietário no banco para evitar cadastros duplicados por duas abas. Não expor a identidade privada da conta na ficha pública.
+1. Levar a autenticação Google do protótipo para o servidor online. Conferir a sessão no servidor **antes** de iniciar a geração e também na confirmação. Impor uma chave única por proprietário e vaga no banco para evitar cadastros duplicados por duas abas. Não expor a identidade privada da conta na ficha pública.
 2. Usar a chave da IA exclusivamente no servidor. Validar descrição, nome e arte. Converter o resultado para um esquema de dados limitado a efeitos e animações aprovados. Dano, duração, alcance, custos e limites de combo ficam sob controle do jogo. Nunca executar código gerado pelo jogador ou pela IA.
 3. Registrar um uso por entrada na torre e gravar cada duelo vencido uma única vez. Não contabilizar prévia, treino, reconexões ou adversários automáticos como escolha humana. Atribuir vitórias ao lutador usado, independentemente de quem o escolheu. Validar o resultado no servidor e gravá-lo uma vez por partida. Se houver ranking de jogadores no futuro, mantê-lo separado do de personagens.
 4. Exibir ambos os rankings com posição, nome, retrato, total, pesquisa e paginação. Usar identificador estável como desempate. Congelar a ordem dos rivais ao iniciar uma torre, salvar progresso e atualizar no próximo desafio.

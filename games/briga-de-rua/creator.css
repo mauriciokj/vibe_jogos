@@ -241,3 +241,27 @@
   #lookTile{height:18em}
   .photoGrid select{font-size:16px}
 }
+
+/* Private account collection */
+#allSlots{color:#80ffe0;padding:.2em .3em}
+.slotIntro{display:flex;align-items:center;justify-content:space-between;gap:.5em;margin:1em 0}
+.slotIntro b{font:400 1.23em var(--title);color:var(--ivory);text-transform:uppercase;transform:skew(-5deg)}
+#newPhoto{background:var(--yellow);color:var(--black);padding:.62em 1em;transform:skew(-5deg)}
+.slotGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7em}
+.slotCard{display:grid;grid-template-columns:3.8em minmax(0,1fr) 1.12em;gap:.85em;min-height:5.8em;padding:.78em .85em;text-align:left;align-items:center;background:linear-gradient(123deg,#34293f,#211b2d);border:1px solid #796687}
+.slotCard .portrait,.slotIcon{position:relative;aspect-ratio:1;width:100%;height:auto;inset:auto;transform:skew(-5deg)}
+.slotIcon{display:grid;place-content:center;font-size:1.9em;background:#45364f;color:#d9c6ed}
+.slotCard small{font-size:.82em;line-height:1.2;color:#d5c5dd}
+.slotCard b{display:block;margin:.14em 0;font:400 1.2em/1.26 var(--title);overflow-wrap:anywhere}
+.slotCard svg{color:#9485a4}
+.slotCard.registered{background:linear-gradient(110deg,#164040,#172534);border-color:#50d6bc}
+.slotCard.registered small:first-child,.slotCard.registered svg{color:#78ffe3}
+.slotCard.unpublished{border-color:var(--yellow)}
+.slotCard.unpublished small:first-child,.slotCard.unpublished .slotIcon{color:var(--yellow)}
+.slotCard:hover,.slotCard:focus-visible{border-color:var(--yellow);color:var(--yellow)}
+@media(max-width:650px){
+  .slotGrid{grid-template-columns:1fr;gap:.5em}
+  .slotCard{min-height:4.65em;padding:.48em .75em;grid-template-columns:3em minmax(0,1fr) 1.14em}
+  .slotIntro b{font-size:1.02em}
+  #newPhoto{padding:.66em .69em}
+}

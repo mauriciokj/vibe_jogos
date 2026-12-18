@@ -428,8 +428,8 @@ test('Prévias alternativas guardam os pedidos distintos e registram o resultado
     const {cookie}=await api('google',{login:'dupla'})
     const first=(await api('generate',brief,cookie)).json
     const alternate={...first,token:'token da alternativa',brief:{...brief,bar2:'outro final'}}
-    api.db.prepare('INSERT INTO revision VALUES(1,?,?)').run(first.token,JSON.stringify(alternate))
-    api.db.exec("INSERT INTO prompt_history(account,created_at,requested,status) SELECT account,created_at,requested,status FROM prompt_history WHERE id=1; INSERT INTO revision_history VALUES(1,2);")
+    api.db.prepare('INSERT INTO revision(account,base,body) VALUES(1,?,?)').run(first.token,JSON.stringify(alternate))
+    api.db.exec("INSERT INTO prompt_history(account,created_at,requested,status) SELECT account,created_at,requested,status FROM prompt_history WHERE id=1; INSERT INTO revision_history(account,entry) VALUES(1,2);")
     const state=(await api('catalog',undefined,cookie)).json
     assert.equal(state.draft.brief.bar2,'outro final')
     assert.equal(state.previous.brief.bar2,brief.bar2)

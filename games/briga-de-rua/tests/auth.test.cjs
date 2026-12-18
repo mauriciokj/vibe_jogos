@@ -48,7 +48,7 @@ test('Vincular a conta local preserva os dados e a cota, encerra sessões antiga
   const {api,db}=await setup(t)
   const login={login:'legado',password:'exemplo descartável'}
   db.prepare('INSERT INTO account VALUES(1,?,?,?)').run(login.login,'salt',scryptSync(login.password,'salt',64))
-  db.exec("INSERT INTO creator_usage VALUES(1,3); INSERT INTO character VALUES(6,1,'Teste','Recife','{}')")
+  db.exec("INSERT INTO creator_usage(account,calls) VALUES(1,3); INSERT INTO character(id,owner,name,city,design) VALUES(6,1,'Teste','Recife','{}')")
   await api('link-google',{idToken:'alpha'},'',401)
   const a=await api('login',login)
   const b=await api('login',login)
@@ -72,7 +72,7 @@ test('Abrir o Google antes da vinculação não impede recuperar a conta local, 
   db.prepare('INSERT INTO account VALUES(1,?,?,?)').run(login.login,'salt',scryptSync(login.password,'salt',64))
   const fresh=await api('google',{idToken:'alpha:1'})
   const active=await api('google',{idToken:'beta:1'})
-  db.exec('INSERT INTO creator_usage VALUES(3,1)')
+  db.exec('INSERT INTO creator_usage(account,calls) VALUES(3,1)')
   const old=await api('login',login)
   await api('link-google',{idToken:'beta:2'},old.cookie,409)
   assert.equal((await api('catalog',undefined,active.cookie)).json.remaining,3)

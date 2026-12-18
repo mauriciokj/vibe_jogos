@@ -306,3 +306,98 @@ test('Conta convidada com lutador e sem edições mantém o treino por foto ao t
   assert.deepEqual(after.stats,before.stats)
   assert.equal((await catalog(guest.session)).photoStyle,undefined)
 })
+
+test('Cortesia libera cinco vagas extras só ao titular, com limites e prévias independentes',async t=>{
+  const slots=require('../server/slots.cjs')
+  const {call,db}=await site(t,async()=>({design:giro,model:'test'}),null,
+    async()=>({model:'test',answer:JSON.stringify({framing:'inteiro',look})}))
+  const {session}=await call('google',{idToken:'owner'})
+  const other=(await call('google',{idToken:'other'})).session
+  const uid=db.prepare("SELECT account FROM google_identity WHERE uid='owner'").get().account
+  const headers=(n,cookie=session)=>({...cookie,'x-briga-slot':String(n)})
+  const catalog=async n=>(await call('catalog',null,200,headers(n))).json
+  const brief={city:'Salvador',appearance:'Luta livre',arena:'Barra',simple1:'Disco',simple2:'Dois chutes',bar1:'Teleporte',bar2:'Onda'}
+  const create=async(n,name,opts={})=>(await call('generate',{...brief,name,ticket:(await catalog(n)).ticket,...opts},200,headers(n))).json
+  const save=async(n,draft)=>(await call('confirm',{token:draft.token},200,headers(n))).json.id
+  const original=await save(1,await create(1,'Original'))
+  assert.equal((await catalog(1)).slots,undefined)
+  await call('catalog',null,403,headers(2))
+  await call('generate',{...brief,name:'Fora',extra:5,ticket:(await catalog(1)).ticket},403,headers(2))
+  for(let i=0;i<2;i++)assert.equal(slots.courtesy(db,uid,5),6)
+  for(const n of [0,7,'1.5','-2','2e0'])await call('catalog',null,403,headers(n))
+  await call('catalog',null,403,headers(2,other))
+  const second=await catalog(2)
+  assert.equal(second.remaining,4)
+  assert.equal(second.photoRemaining,4)
+  assert.equal(second.slots.length,6)
+  assert.equal(second.slots[0].character,original)
+  await call('generate',{...brief,name:'Troca',ticket:second.ticket},409,headers(3))
+  const {photoStyle}= (await call('photo',{ticket:second.ticket,image:frame()},200,headers(2))).json
+  const {token:photoToken}=photoStyle
+  await call('generate',{...brief,name:'Teste',ticket:(await catalog(3)).ticket,photoToken},409,headers(3))
+  const a=await create(2,'Dois',{photoToken})
+  const b=await create(3,'Três')
+  assert.equal((await catalog(2)).draft.token,a.token)
+  assert.equal((await catalog(3)).photoRemaining,4)
+  assert.equal((await catalog(2)).photoRemaining,3)
+  await call('confirm',{token:a.token},409,headers(3))
+  await call('ratings',{token:a.token},409,headers(3))
+  const ratings={simple1:{score:5,note:'Teste'}}
+  await call('ratings',{token:a.token,ratings},200,headers(2))
+  const id=await save(2,a)
+  assert.equal((await catalog(3)).draft.token,b.token)
+  assert.deepEqual((await call('ratings',{character:id},200,headers(2))).json.ratings,ratings)
+  await call('ratings',{character:id},409,headers(1))
+  await save(3,b)
+  for(let n=4;n<=6;n++)await save(n,await create(n,'Lutador '+n))
+  const final=await catalog(1)
+  assert.equal(final.mine,original)
+  assert.equal(final.fighters.length,6)
+  assert.equal(new Set(final.slots.map(s=>s.character)).size,6)
+  assert.equal(final.slots.filter(s=>s.draft).length,0)
+  const shared=(await call('catalog')).json
+  assert.deepEqual(shared.fighters,final.fighters)
+  assert.ok(!('slots' in shared))
+  assert.equal(shared.fighters.some(f=>'owner' in f||'slot' in f),false)
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[])
+})
+test('A migração preserva IDs, saldo, vínculos de prévia e histórico da torre',t=>{
+  const {DatabaseSync}=require('node:sqlite')
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE account(id INTEGER PRIMARY KEY);
+    CREATE TABLE character(id INTEGER PRIMARY KEY,owner INTEGER UNIQUE REFERENCES account(id),name TEXT,city TEXT,design TEXT);
+    CREATE TABLE photo_style(account INTEGER PRIMARY KEY,calls INTEGER,preview TEXT);
+    CREATE TABLE creator_usage(account INTEGER PRIMARY KEY,calls INTEGER);
+    CREATE TABLE draft(account INTEGER PRIMARY KEY,body TEXT);
+    CREATE TABLE revision(account INTEGER PRIMARY KEY REFERENCES draft(account),base TEXT,body TEXT);
+    CREATE TABLE prompt_history(id INTEGER PRIMARY KEY,character_id INTEGER REFERENCES character(id));
+    CREATE TABLE draft_history(account INTEGER PRIMARY KEY REFERENCES draft(account),entry INTEGER REFERENCES prompt_history(id));
+    CREATE TABLE revision_history(account INTEGER PRIMARY KEY REFERENCES revision(account),entry INTEGER REFERENCES prompt_history(id));
+    CREATE TABLE run(id TEXT PRIMARY KEY,fighter INTEGER,stage INTEGER);
+    INSERT INTO account VALUES(1),(2);
+    INSERT INTO character VALUES(6,1,'Original','Recife','{}');
+    INSERT INTO run VALUES('abc',6,2);
+    INSERT INTO photo_style VALUES(1,2,'{}');
+    INSERT INTO creator_usage VALUES(1,3),(2,2);
+    INSERT INTO prompt_history VALUES(1,6),(2,NULL),(3,NULL);
+    INSERT INTO draft VALUES(2,'{}');
+    INSERT INTO revision VALUES(2,'base','{}');
+    INSERT INTO draft_history VALUES(2,2);
+    INSERT INTO revision_history VALUES(2,3);`)
+  const slots=require('../server/slots.cjs')
+  slots.setup(db)
+  slots.setup(db)
+  assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys,1)
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[])
+  assert.deepEqual({...db.prepare('SELECT c.slot,c.name,r.stage FROM character c JOIN run r ON c.id=r.fighter').get()},{slot:1,name:'Original',stage:2})
+  assert.equal(db.prepare('SELECT calls FROM creator_usage WHERE account=2 AND slot=1').get().calls,2)
+  assert.equal(photo.state(db,1,1).photoRemaining,2)
+  assert.equal(photo.state(db,1,2).photoRemaining,4)
+  assert.equal(db.prepare('SELECT entry FROM revision_history WHERE slot=1').get().entry,3)
+  db.exec("INSERT INTO draft(account,slot,body) VALUES(2,2,'{}'); DELETE FROM draft WHERE slot=2")
+  assert.equal(db.prepare('SELECT entry FROM draft_history WHERE slot=1').get().entry,2)
+  assert.throws(()=>db.exec("INSERT INTO character(id,owner,slot,name) VALUES(7,1,1,'Duplicado')"))
+})

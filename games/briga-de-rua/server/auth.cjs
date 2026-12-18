@@ -103,6 +103,8 @@ function accounts(db,verifyToken=verify,production=false){
           const empty=stmt(`SELECT 1 FROM account WHERE id=? AND login LIKE 'google:%'
             AND NOT EXISTS(SELECT 1 FROM character WHERE owner=account.id)
             AND NOT EXISTS(SELECT 1 FROM creator_usage WHERE creator_usage.account=account.id)
+            AND NOT EXISTS(SELECT 1 FROM fighter_grant WHERE fighter_grant.account=account.id)
+            AND NOT EXISTS(SELECT 1 FROM photo_style WHERE photo_style.account=account.id)
             AND NOT EXISTS(SELECT 1 FROM draft WHERE draft.account=account.id)`).get(existing.account)
           validate(empty&&!existing.revision,'Este Google já tem uma conta em uso no jogo.',409)
           stmt('DELETE FROM session WHERE account=?').run(existing.account)

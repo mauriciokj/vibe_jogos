@@ -219,3 +219,9 @@ Original prompt: eu querp fazer um jogo inicial com 6 lutadores, pode ser nesse 
 
 - O atalho **Testar minha foto** fica no topo da ficha registrada. O link `?foto=1` abre a foto diretamente e preserva o destino durante o login. Contas sem convite podem selecionar outra conta Google sem sair da tela. A lista de acesso e a regra de uma vaga continuam valendo.
 - 152 testes locais passaram. O teste de navegador usou a ficha pública do Haru, identidades simuladas, uma resposta de foto já disponível e banco em memória. Com a vaga ocupada e zero edições, o treino manteve os poderes, a ficha publicada e o ranking. Telas conferidas em 1280×720 e 375×812.
+
+## v2.14.0 · Meus lutadores
+
+- A primeira vaga preserva personagens, edições, prévias, avaliações e estatísticas existentes. O servidor valida a vaga com a sessão Google e o pacote liberado no banco. As vagas extras têm saldos independentes de foto e criação. A fila e o limite de gastos continuam compartilhados. A cortesia não gera pagamentos.
+- O menu mostra as seis vagas do pacote máximo, com acesso por texto ou foto e retorno às prévias. Um personagem próprio permanece ao lado dos originais na seleção. Cada ID mantém a sua posição no ranking.
+- 154 testes passaram, incluindo migração, proteção contra vaga indevida, isolamento de prévias e limite de seis. O teste Chromium com dados descartáveis percorreu as cinco vagas extras no computador e conferiu o menu no celular. Próxima etapa comercial, se aprovada, é a integração de pagamentos confirmados pelo servidor.

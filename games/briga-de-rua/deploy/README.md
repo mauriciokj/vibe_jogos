@@ -27,3 +27,9 @@ sqlite3 -readonly "$BRIGA_STORE/local.sqlite" 'SELECT status,count(*),sum(nano_u
 ```
 
 A tabela de gastos é criada na primeira ativação do provedor. O ranking confere navegador, tempo mínimo e sequência de adversários. A simulação ainda é feita no cliente, portanto o placar é recreativo.
+
+## Migração de vagas na versão 2.14.0
+
+Faça uma cópia consistente do SQLite e teste a atualização em uma cópia privada na VPS. Na abertura do banco, `server/slots.cjs` migra as chaves de conta para conta e vaga. O procedimento é transacional e confere as referências antes de concluir. As fichas existentes ficam na vaga 1 e conservam todos os IDs. Verifique a integridade do banco e o ranking. Depois de começar a usar vagas adicionais, mantenha o servidor em uma versão compatível com as chaves compostas.
+
+O pacote de cortesia é uma concessão administrativa local, vinculada a uma conta Google verificada. A função `courtesy(db, account, extra)` define o total de vagas extras, até cinco, sem somar concessões repetidas. Confira a conta e o convite antes de conceder. A API pública só pode selecionar uma vaga já liberada. O limite de gastos continua compartilhado por toda a beta.
