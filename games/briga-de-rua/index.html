@@ -7,10 +7,10 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#18111f">
-<title>Briga de Rua v2.14.1 • Vibe Jogos</title>
+<title>Briga de Rua v2.15.0 • Vibe Jogos</title>
 <link rel="stylesheet" href="./style.css">
-<link rel="stylesheet" href="./hud.css?v=2.14.1">
-<link rel="stylesheet" href="./creator.css?v=2.14.1">
+<link rel="stylesheet" href="./hud.css?v=2.15.0">
+<link rel="stylesheet" href="./creator.css?v=2.15.0">
 </head>
 <body>
 <canvas id="stage" aria-label="Briga de Rua, arena Laje do Sol"></canvas>
@@ -28,6 +28,7 @@
     <symbol id="training" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
     <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.05 6.43 7.05.95-5.17 4.9 1.33 7.03L12 17.89l-6.26 3.42 1.33-7.03-5.17-4.9 7.05-.95Z"/></symbol>
     <symbol id="list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2.8"/></symbol>
+    <symbol id="duelIcon" viewBox="0 0 24 24"><path d="M2 9q10-10 20 0M5 13q7-7 14 0M9 17q3-3 6 0M12 21h.1" stroke-width="2.6"/></symbol>
   </defs>
 </svg>
 <main>
@@ -45,6 +46,7 @@
         <button data-mode="quick"><svg><use href="#quick"/></svg>Luta rápida</button>
         <button data-mode="tower"><svg><use href="#tower"/></svg>Torre</button>
         <button data-mode="training"><svg><use href="#training"/></svg>Treino</button>
+        <button data-mode="online"><svg><use href="#duelIcon"/></svg>On-line</button>
       </nav>
       <div class="boardTitle">
         <h2><em>1P</em>Escolha seu lutador</h2>
@@ -85,6 +87,7 @@
     <div id="center"><div id="time"></div><button class="icon" id="pause" aria-label="Pausar (P)"><svg><use href="#pauseIcon"/></svg></button></div>
     <div class="health" id="p2"></div>
     <div id="status"></div>
+    <div id="latency" hidden title="Tempo de ida e volta ao servidor"></div>
     <div id="announcement"></div>
     <div id="special"></div>
     <div id="hitText"></div>
@@ -129,27 +132,29 @@
 <dialog id="workshop" aria-labelledby="workTitle"></dialog>
 <noscript>Ative o JavaScript para jogar Briga de Rua.</noscript>
 <script src="../river-raid-3d/vendor/three.min.js"></script>
-<script src="primitives.js?v=2.14.1"></script>
-<script src="programs.js?v=2.14.1"></script>
-<script src="powers.js?v=2.14.1"></script>
-<script src="combat.js?v=2.14.1"></script>
-<script src="duel.js?v=2.14.1"></script>
-<script src="venues.js?v=2.14.1"></script>
-<script src="atelier.js?v=2.14.1"></script>
-<script src="fighters.js?v=2.14.1"></script>
-<script src="effects.js?v=2.14.1"></script>
-<script src="gym.js?v=2.14.1"></script>
-<script src="gaucho.js?v=2.14.1"></script>
-<script src="mata.js?v=2.14.1"></script>
-<script src="reinforcements.js?v=2.14.1"></script>
-<script src="arena.js?v=2.14.1"></script>
-<script src="training.js?v=2.14.1"></script>
-<script src="guests.js?v=2.14.1"></script>
-<script src="google.js?v=2.14.1"></script>
-<script src="photo-editor.js?v=2.14.1"></script>
-<script src="creator.js?v=2.14.1"></script>
-<script src="gamepad.js?v=2.14.1"></script>
-<script src="controller.js?v=2.14.1"></script>
-<script src="main.js?v=2.14.1"></script>
+<script src="primitives.js?v=2.15.0"></script>
+<script src="programs.js?v=2.15.0"></script>
+<script src="powers.js?v=2.15.0"></script>
+<script src="combat.js?v=2.15.0"></script>
+<script src="duel.js?v=2.15.0"></script>
+<script src="venues.js?v=2.15.0"></script>
+<script src="atelier.js?v=2.15.0"></script>
+<script src="fighters.js?v=2.15.0"></script>
+<script src="effects.js?v=2.15.0"></script>
+<script src="gym.js?v=2.15.0"></script>
+<script src="gaucho.js?v=2.15.0"></script>
+<script src="mata.js?v=2.15.0"></script>
+<script src="reinforcements.js?v=2.15.0"></script>
+<script src="arena.js?v=2.15.0"></script>
+<script src="training.js?v=2.15.0"></script>
+<script src="guests.js?v=2.15.0"></script>
+<script src="google.js?v=2.15.0"></script>
+<script src="photo-editor.js?v=2.15.0"></script>
+<script src="creator.js?v=2.15.0"></script>
+<script src="gamepad.js?v=2.15.0"></script>
+<script src="controller.js?v=2.15.0"></script>
+<script src="netcode.js?v=2.15.0"></script>
+<script src="online.js?v=2.15.0"></script>
+<script src="main.js?v=2.15.0"></script>
 </body>
 </html>

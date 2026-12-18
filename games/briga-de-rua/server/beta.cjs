@@ -1,6 +1,6 @@
 const {validate,digest,random,transaction}=require('./auth.cjs')
 const host='brigaderua.flowofdevelopment.com'
-const version='2.14.1'
+const version='2.15.0'
 const categories=['ideia','problema','equilibrio','criador']
 
 function setup(db){

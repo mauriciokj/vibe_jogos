@@ -104,9 +104,9 @@ const Briga = (() => {
 
   const airborne=p=>p.y>0||p.vy>0
   // Momentum belongs to the jump, independently of the walk/attack animation.
-  function jumpStep(p,dt,dir=0){
+  function jumpStep(p,dt,dir=0,speed=0){
     if(!airborne(p))return
-    if(dir)p.airVx=dir*roster[p.id].speed
+    if(dir)p.airVx=dir*speed
     p.x+=p.airVx*dt
     p.vy-=23.1*dt
     p.y=Math.max(0,p.y+p.vy*dt)
@@ -114,7 +114,8 @@ const Briga = (() => {
   }
 
   class Fight {
-    constructor(player,enemy,mode='quick',stage=0,seed=1){
+    constructor(player,enemy,mode='quick',stage=0,seed=1,catalog=roster){
+      this.profiles=[catalog[player],catalog[enemy]]
       this.players=[actor(player,-1.94),actor(enemy,1.94)]
       this.state='intro'
       this.t=0
@@ -127,12 +128,11 @@ const Briga = (() => {
       this.shots=[]
       this.visuals=[]
       this.grab=null
-      this.seq=''
-      this.seqTime=0
+      this.buffers=this.players.map(()=>({seq:'',seqTime:0,seqFace:1}))
       this.stop=0
       this.aiTime=.46
       this.ai={}
-      if(this.players.some(p=>roster[p.id].moves.some(m=>m.programmed)))this.history=[]
+      if(this.profiles.some(f=>f.moves.some(m=>m.programmed)))this.history=[]
       this.seed=seed
       this.target=0
       if(mode==='training')this.resetTraining()
@@ -154,40 +154,46 @@ const Briga = (() => {
     }
     random(){this.seed=(1664525*this.seed+1013904223)>>>0;return this.seed/4294967296}
     emit(type,data={}){this.events.push({type,...data})}
-    command(key,down=this.players[0].low,direction=this.players[0].walk){
+    get seq(){return this.buffers[0].seq}
+    set seq(value){this.buffers[0].seq=value}
+    get seqTime(){return this.buffers[0].seqTime}
+    set seqTime(value){this.buffers[0].seqTime=value}
+    command(key,down,direction,i=0){
       if(this.state!=='fight')return
-      const p=this.players[0]
+      const p=this.players[i],buffer=this.buffers[i]
+      down??=p.low
+      direction??=p.walk
       if(this.grab||p.fall||p.bound||p.lock)return
-      if(key==='G'){this.seq='';this.seqTime=0;return}
+      if(key==='G'){buffer.seq='';buffer.seqTime=0;return}
       if(key==='U'&&!airborne(p)&&!p.action&&!p.stun&&!p.guard){
         p.vy=8.2
-        p.airVx=direction*roster[p.id].speed
-        this.emit('jump')
+        p.airVx=direction*this.profiles[i].speed
+        this.emit('jump',{i})
       }
       const direct=key==='A'||key==='S'
       if(!direct&&!['D','L','R','Q','W'].includes(key))return
       if(!direct){
-        if(key==='L'||key==='R')this.seqFace=p.face
-        this.seq=(this.seqTime>0?this.seq+key:key).slice(-3)
-        this.seqTime=.83
+        if(key==='L'||key==='R')buffer.seqFace=p.face
+        buffer.seq=(buffer.seqTime>0?buffer.seq+key:key).slice(-3)
+        buffer.seqTime=.83
         if(key!=='Q'&&key!=='W')return
       }
-      const index=direct?-1:(this.seqFace<0?mirrored:combos).indexOf(this.seq)
+      const index=direct?-1:(buffer.seqFace<0?mirrored:combos).indexOf(buffer.seq)
       const fist=key==='Q'||key==='A'
       let m=fist?punch:kick
-      const gap=(this.players[1].x-p.x)*p.face
+      const gap=(this.players[1-i].x-p.x)*p.face
       const grab=key==='A'&&!down&&!airborne(p)&&direction===-p.face&&gap>=0&&
         (gap<=backThrow.range||p.grabStep>0&&gap<=backThrow.range+.36)
       if(grab)m=backThrow
-      else if(index>=0)m=roster[p.id].moves[index]
+      else if(index>=0)m=this.profiles[i].moves[index]
       else if(!airborne(p)&&down)m=fist?duckPunch:duckKick
       else if(!airborne(p)&&direct)m=fist?lowPunch:lowKick
-      this.seq=''
+      buffer.seq=''
       if(p.meter<m.cost*BAR){
-        this.emit('empty',{need:m.cost*BAR-p.meter})
+        this.emit('empty',{i,need:m.cost*BAR-p.meter})
         return
       }
-      if(!this.start(0,m)){
+      if(!this.start(i,m)){
         // Remember a complete input near the end of a recovery animation.
         p.queued=m
         p.wait=index>=0?.45:.14
@@ -327,7 +333,7 @@ const Briga = (() => {
         b.action=b.queued=null
         b.guard=b.low=false
         b.walk=b.wait=b.stun=b.vy=b.y=0
-        if(i===1){this.seq='';this.seqTime=0}
+        this.buffers[1-i].seq='';this.buffers[1-i].seqTime=0
       }
       if(b.bound)b.dx=0
       const hitY=m.kind==='doubleKick'||m.kind==='spiral'?1.74:m.kind==='grapple'?.27:m.kind==='arrow'?1.66:m.kind==='molotov'?.37:m.kind==='bull'?1.09:m===lowPunch?1.03:m===duckPunch?.74:isLow(m)||m.kind==='wave'||m.kind==='quake'?.39:m.height==='high'?1.94:b.low?.87:1.49
@@ -383,8 +389,7 @@ const Briga = (() => {
       b.action=b.queued=null
       b.guard=b.low=false
       a.dx=b.dx=b.walk=b.vy=b.wait=b.stun=0
-      this.seq=''
-      this.seqTime=0
+      for(const b of this.buffers){b.seq='';b.seqTime=0}
       this.emit('grab',{i,m:a.action.m})
     }
     project(dt){
@@ -459,7 +464,7 @@ const Briga = (() => {
       if(!p.wait)p.queued=null
       const dir=Number(!!input.right)-Number(!!input.left)
       const jumping=airborne(p)
-      jumpStep(p,dt,p.stun?0:dir)
+      jumpStep(p,dt,p.stun?0:dir,this.profiles[i].speed)
       const free=!p.stun&&!p.action
       p.guard=!!(free&&input.guard&&!p.y)
       p.low=!!(p.action?.m.crouch||free&&input.down&&!p.y)
@@ -467,7 +472,7 @@ const Briga = (() => {
       p.walk=(free||p.action?.air&&!p.stun)&&!p.guard&&!jumping?dir:0
       // Allow the two fingers to arrive a few frames apart at close range.
       p.grabStep=free&&p.walk===-p.face&&!p.low?(Math.abs(b.x-p.x)<=backThrow.range?.1:Math.max(0,p.grabStep-dt)):0
-      p.x+=dt*(p.dx+p.walk*roster[p.id].speed*(p.low?.42:1))
+      p.x+=dt*(p.dx+p.walk*this.profiles[i].speed*(p.low?.42:1))
       p.dx*=Math.exp(-9*dt)
       if(!p.action)return
       const a=p.action, m=a.m
@@ -616,7 +621,7 @@ const Briga = (() => {
       }
       return inside
     }
-    step(dt,input=noInput){
+    step(dt,input=noInput,second=noInput){
       if(this.stop>0){this.stop=Math.max(0,this.stop-dt);return}
       if(this.visuals.length)this.visuals=this.visuals.filter(v=>(v.age+=dt)<v.s.duration)
       this.age+=dt
@@ -653,7 +658,7 @@ const Briga = (() => {
       if(this.grab){
         this.project(dt)
         if(this.grab)return
-      }else this.exchange(dt,input)
+      }else this.exchange(dt,input,second)
       if(!this.grab){
         for(const [i,p] of this.players.entries()){
           if(p.armed?.signals&&p.hp&&powers.watch(p,this.players[1-i],dt,EDGE))this.respond(i)
@@ -672,14 +677,16 @@ const Briga = (() => {
         this.emit('ko',{winner:this.winner})
       }
     }
-    exchange(dt,input){
+    exchange(dt,input,second){
       if(this.mode!=='training')this.clock=Math.max(0,this.clock-dt)
-      this.seqTime-=dt
-      if(this.seqTime<=0)this.seq=''
+      for(const b of this.buffers){
+        b.seqTime-=dt
+        if(b.seqTime<=0)b.seq=''
+      }
       const [p,q]=this.players
       const oldGap=Math.abs(q.x-p.x)
       this.move(0,dt,input)
-      this.move(1,dt,this.bot(dt))
+      this.move(1,dt,this.mode==='online'?second:this.bot(dt))
       // A forward air strike keeps its side of the opponent. Reopen the
       // spacing gradually instead of snapping both bodies apart on descent.
       const height=Math.abs(p.y-q.y)

@@ -120,7 +120,7 @@ const Controller=(()=>{
       $('controller').classList.toggle('connected',!!reader.device)
       hintMode(frame.layout||null)
       if(frame.lost){
-        for(const k of combatKeys(previous))pressed.delete(code(k))
+        for(const k of combatKeys(previous))unpress(code(k))
         if(wasUsing&&fight&&!modal){
           notice=true
           pause()
@@ -140,7 +140,7 @@ const Controller=(()=>{
     }
     if(!frame.pressed.length&&!frame.released.length)return
     const held=combatKeys(frame.held)
-    for(const k of combatKeys(previous))if(!held.includes(k))pressed.delete(code(k))
+    for(const k of combatKeys(previous))if(!held.includes(k))unpress(code(k))
     if(!frame.pressed.length)return
     hintMode(frame.layout)
     fx.init()
@@ -150,7 +150,7 @@ const Controller=(()=>{
   }
   function suspend(){
     suspended=true
-    if(hints&&fight&&!modal)pause()
+    if(hints&&fight&&!modal&&mode!=='online')pause()
   }
   return {poll,format,guide,labels,suspend,resume(){suspended=false},keyboard(){hintMode(null)},
     disconnected:()=>notice,status:()=>({connected:!!reader.device,layout:hints,guard:hints?guardNames(labels()):undefined})}

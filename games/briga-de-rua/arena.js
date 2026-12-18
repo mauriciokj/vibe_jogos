@@ -108,8 +108,9 @@ const Arena=(()=>{
     shadow.rotation.x=-PI/2
     return shadow
   })
-  let country,forest
-  const models=[],echoes=[]
+  let forest
+  const fields=[]
+  const models=[],echoes=[],mirrors=[],mirrorEchoes=[]
   const effects=createEffects(scene),helpers=createReinforcements(scene)
   const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
   // The same cel-shading picks up the evening sun, colored lights or reflected water.
@@ -123,9 +124,9 @@ const Arena=(()=>{
     dojo:[[1,.27,.08],[.18,.42,.98]],
     gym:[[1,.57,.16],[.08,.33,.5]]
   }
-  function actor(id,venue){
-    if(!models[id])models[id]=Fighters.build(scene,id)
-    const model=models[id]
+  function actor(id,venue,bank=models){
+    if(!bank[id])bank[id]=Fighters.build(scene,id)
+    const model=bank[id]
     const {keyTint,fillTint}=model.toon.uniforms
     const [key,fill]=lights[venue]||lights.cais
     keyTint.value.set(...key)
@@ -145,8 +146,10 @@ const Arena=(()=>{
   // Keep the takeoff point in frame so tracking the midpoint of two moving
   // fighters doesn't cancel the attacker's horizontal motion on screen.
   let tracking
-  function followJump(players,mid,room,t){
-    if(tracking?.players!==players||t<tracking.time)tracking={players,mid,offset:0,time:t}
+  function followJump(fight,mid,room,t){
+    // Online corrections replace the mutable fighter objects mid-jump.
+    const players=fight.players,round=fight.mode==='online'?fight.seed:players
+    if(tracking?.round!==round||t<tracking.time)tracking={round,mid,offset:0,time:t}
     const inFlight=players.some(p=>p.y>0&&!p.fall&&!p.held)
     if(inFlight)tracking.offset+=mid-tracking.mid
     else tracking.offset*=Math.exp(-6*(t-tracking.time))
@@ -157,12 +160,11 @@ const Arena=(()=>{
   }
   function draw(t,id,fight,spin=0,venue=fight?.mode==='training'?'gym':'laje'){
     helpers.reset()
-    for(const m of models)if(m)m.root.visible=false
-    for(const echo of echoes)if(echo)echo.root.visible=false
+    for(const bank of [models,mirrors,echoes,mirrorEchoes])for(const m of bank)if(m)m.root.visible=false
     const aspect=camera.aspect
     const narrow=aspect<=1
     const practice=fight?.mode==='training'
-    if(country)country.visible=false
+    for(const field of fields)if(field)field.visible=false
     const gym=venue==='gym'
     const floorId=Venues.all.find(v=>v.id===venue)?.base??venue
     activeBackdrop=backdrop(gym?'laje':venue)
@@ -201,7 +203,7 @@ const Arena=(()=>{
       const roll=Math.max(...fight.players.map(p=>p.action?.curl?.tuck||0))
       const height=Math.max(practice&&narrow?7.35+jump*1.21:4.43+gap*.096+jump*.62+airborneLift*.54+roll*.55,(span+Math.max(narrow?2.39:3.28,3.95*prone))/aspect)
       const room=Briga.clamp((height*aspect-gap)/2-1.55,0,1.6)
-      const camX=followJump(fight.players,mid,room,t)
+      const camX=followJump(fight,mid,room,t)
       const distance=height/Math.tan(PI/12)/2
       const aim=practice&&narrow?height*.074:(practice?1.19:1.39)+jump*.41+airborneLift*.092
       camera.position.set(camX,aim+distance*.125,distance)
@@ -211,7 +213,9 @@ const Arena=(()=>{
         camera.position.y+=shake*Math.cos(t*133)
       }
       for(const [i,p] of fight.players.entries()){
-        const model=actor(p.id,floorId)
+        const mirror=i===1&&p.id===a.id
+        const model=actor(p.id,floorId,mirror?mirrors:models)
+        if(mirror)model.toon.uniforms.fillTint.value.set(.15,.65,1)
         Fighters.pose(model,p,t,{
           final:out,gap,targetY:fight.players[1-i].y,
           win:out&&fight.winner===i?Math.min(1,fight.age*1.8):0
@@ -220,7 +224,7 @@ const Arena=(()=>{
         if(p.action?.squad)helpers.draw(p.action.squad,p.action.m.color,t)
         const clone=p.action?.clone
         if(clone){
-          const echo=echoes[p.id]??=Fighters.build(scene,p.id)
+          const echo=(mirror?mirrorEchoes:echoes)[p.id]??=Fighters.build(scene,p.id)
           echo.root.visible=true
           echo.toon.uniforms.keyTint.value.set(.21,.96,1)
           echo.toon.uniforms.fillTint.value.set(.46,.18,.97)
@@ -235,14 +239,17 @@ const Arena=(()=>{
       }
     }
     if(fight?.players.some(p=>p.id===0)){
-      if(!country)country=campo(scene,shadowTex)
-      country.visible=true
-      country.animate(fight,models)
+      const rigs=fight.players.map((p,i)=>i&&p.id===fight.players[0].id?mirrors[p.id]:models[p.id])
+      for(const [i,p] of fight.players.entries())if(p.id===0){
+        const country=fields[i]??=campo(scene,shadowTex)
+        country.visible=true
+        country.animate(fight,rigs,i)
+      }
     }
     renderer.render(scene,camera)
   }
   function discard(id){
-    for(const list of [models,echoes]){
+    for(const list of [models,mirrors,echoes,mirrorEchoes]){
       const model=list[id]
       if(!model)continue
       model.root.traverse(o=>{if(o.isMesh)o.geometry.dispose()})

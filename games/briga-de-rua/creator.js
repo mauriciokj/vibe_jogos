@@ -146,7 +146,7 @@ const Creator=(()=>{
   function googleButton(link=false,photo=false){
     if(!account.beta&&location.hostname!=='localhost'){
       $('googleLogin').textContent='Abrir criador em localhost'
-      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+(photo?'?foto=1':'?v=2.14.1&criar=1'))
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+(photo?'?foto=1':'?v=2.15.0&criar=1'))
       return
     }
     GoogleLogin.prepare().catch(()=>{})
@@ -644,5 +644,5 @@ const Creator=(()=>{
       if(!box().open&&$('sourceTile'))box().replaceChildren()
     }
   }
-  return {init,numbers,portrait:makePortrait,mine:featured,beforeTower,enterTower,victory,leaveTrial,testing:()=>!!trial,guestTrial:()=>trial?.back===community}
+  return {init,numbers,refresh,portrait:makePortrait,mine:featured,beforeTower,enterTower,victory,leaveTrial,testing:()=>!!trial,guestTrial:()=>trial?.back===community}
 })()

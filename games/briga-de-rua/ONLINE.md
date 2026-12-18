@@ -1,4 +1,22 @@
-# Briga de Rua · v2.14.1
+# Briga de Rua · v2.15.0
+
+## Duelo on-line · 1 contra 1
+
+Na seleção, abra **On-line** e escolha um lutador. Vale usar os seis originais e qualquer lutador registrado da comunidade. A partida é aberta a visitantes e não gasta créditos de criação nem altera o ranking da torre.
+
+- **Buscar rival** junta dois jogadores que estão na fila. A arena é a da primeira pessoa que entrou na fila.
+- Para chamar alguém, escolha a arena, entre em **Sala privada → Criar sala** e use **Copiar convite**. Quem abrir o link escolhe seu lutador e aperta **Entrar**. Também dá para digitar os seis caracteres em **Sala privada**.
+- As duas telas mantêm os mesmos lados. O HUD identifica **Você** e **Rival**, mostra o tempo de ida e volta ao servidor em milissegundos e exibe os comandos conforme a direção do seu personagem. Teclado, controle e toque usam a mesma sequência.
+- Vence quem ganhar dois rounds. Empates repetem o round. Os dois participantes precisam aceitar a revanche. Os menus de golpes e de saída deixam a luta em andamento. Uma saída ou desconexão encerra a sala. A espera por um adversário dura até três minutos.
+
+### Execução e latência
+
+Na pasta do jogo, rode `npm ci --prefix server` e `node server/start.cjs`. Para jogar em duas janelas no Mac, abra [o duelo local](http://127.0.0.1:5191/games/briga-de-rua/?online=1) em ambas. O serviço local só escuta na interface de loopback. Para duas redes, o servidor Node precisa receber o upgrade de WebSocket em `/online` pelo proxy HTTPS do jogo. Cada sala vive em uma única instância e é descartada ao sair.
+
+O servidor valida a ficha pública e simula o combate a 120 passos por segundo. Cada mudança de controle recebe o lado, a ordem e o quadro atribuídos pelo servidor. O rival recebe a mudança imediatamente. O servidor confirma o avanço a cada seis passos ou quando há eventos e compara o estado de combate com os navegadores a cada segundo. A tela avança com o comando local antes da confirmação. Uma entrada tardia faz o navegador recalcular apenas o trecho previsto a partir do último quadro confirmado, limitado a 36 passos. Som, efeitos de impacto e pontuação usam a simulação confirmada. Um atraso maior ainda pode produzir correções visíveis.
+
+- `node --test tests/online.test.cjs` testa sincronização, duelos com poderes programados, limitações das salas, origem do canal, placar e revanche.
+- Com Playwright e Chromium instalados, `node tools/latency.cjs 75` cria um banco em memória e joga uma melhor de três em dois contextos independentes. O argumento adiciona 75 ms por sentido às mensagens do jogo. O teste mede o intervalo entre a tecla e o primeiro quadro em que o estado local registra o golpe. A medição não inclui o tempo de exibição física do monitor. Use `0` como referência local.
 
 ## Beta pública
 
@@ -26,7 +44,7 @@ Cada vaga guarda sua própria prévia, visual, golpes, arena e saldo de criaçã
 
 O pacote máximo em teste inclui cinco vagas de cortesia além da primeira. As mesmas regras de combate e moderação valem para todos. A concessão é feita no servidor, sem processar pagamentos. Preços a avaliar em uma etapa futura incluem R$ 4,90 por uma vaga extra, R$ 9,90 por três e R$ 14,90 por cinco.
 
-## Testar no Mac · v2.14.1
+## Testar no Mac · v2.15.0
 
 O login do jogo usa uma chave web própria do Firebase. Configure `BRIGA_FIREBASE_WEB_KEY` em `server/.env.firebase` (ignorado pelo Git) ou no ambiente. Para testar o login, use `http://localhost:5191`. A API do jogo entrega somente o identificador público do navegador. O segredo da OpenAI permanece no servidor.
 
@@ -34,7 +52,7 @@ Na raiz de Jogos, instale as dependências uma vez com `npm ci --prefix games/br
 
 Para experimentar os lutadores do vídeo sem gastar uma edição, acesse **Comunidade → Testar no treino** ou abra diretamente o [Farol](http://localhost:5191/games/briga-de-rua/?treino=farol) ou a [Cadência](http://localhost:5191/games/briga-de-rua/?treino=cadencia).
 
-1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.14.1&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
+1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.15.0&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
 2. Preencha nome, cidade, aparência, arena, dois especiais livres e dois especiais de barra. Clique em **Gerar com Codex**.
 3. Confira o visual, a arena, as quatro sequências e o consumo de tokens. **Testar no treino** já dá duas barras. Use **B** para recarregar e **P → Voltar à prévia** para avaliar, editar ou registrar.
 4. **Registrar lutador** ocupa a vaga da conta e publica apenas a ficha jogável nesta instalação. Até registrar, a prévia é privada e pode ser substituída. Depois, o cartão fica à esquerda dos originais. **Comunidade** lista os demais criados e pode ser usada sem login.
@@ -162,7 +180,7 @@ Na prévia, os tokens correspondem à execução pelo Codex. Para estimar o pre�
 - Qualquer pessoa poderá consultar o elenco público e jogar com um lutador já cadastrado, mesmo sem criar o próprio. Os seis originais vão continuar disponíveis.
 - O login será obrigatório antes de gerar ou cadastrar um personagem. Cada vaga permite registrar um lutador.
 - O jogador descreverá a aparência, a personalidade e o funcionamento dos golpes especiais. A IA do jogo vai transformar a descrição num lutador com dois especiais de sequência, um de uma barra e um de duas barras.
-- Depois do registro, o lutador ficará disponível para qualquer pessoa escolher nas disputas online.
+- Depois do registro, o lutador fica disponível para qualquer pessoa escolher nas disputas on-line.
 - No modo desafio, o jogador enfrentará todos os outros lutadores cadastrados. A torre vai do menor ao maior número de vitórias de cada personagem. A posição mais alta é de quem mais venceu.
 - Visitantes poderão consultar os dois rankings sem login e sem cadastrar um lutador.
 
@@ -175,7 +193,7 @@ Na prévia, os tokens correspondem à execução pelo Codex. Para estimar o pre�
 
 No site, o [ranking geral](https://brigaderua.flowofdevelopment.com/?ranking=usos) agrega todas as partidas da torre, inclusive as de visitantes sem login. A classificação abre pelos usos e também permite [ordenar por vitórias](https://brigaderua.flowofdevelopment.com/?ranking=vitorias). O servidor de desenvolvimento e o treino offline usam dados separados.
 
-Um uso é uma entrada na torre. Cada duelo vencido em melhor de três vale uma vitória. Quem entrar uma vez com o Vulto e vencer três rivais soma um uso e três vitórias ao Vulto. Reiniciar a luta no mesmo andar preserva o uso. Rounds individuais, treino, prévia, luta rápida e rivais automáticos ficam de fora. A ordem da torre é definida pelas vitórias no início da subida. O ranking começa do zero na v2.4.0 porque o total antigo incluía lutas rápidas.
+Um uso é uma entrada na torre. Cada duelo vencido em melhor de três vale uma vitória. Quem entrar uma vez com o Vulto e vencer três rivais soma um uso e três vitórias ao Vulto. Reiniciar a luta no mesmo andar preserva o uso. Rounds individuais, treino, prévia, luta rápida, duelos on-line e rivais automáticos ficam de fora. A ordem da torre é definida pelas vitórias no início da subida. O ranking começa do zero na v2.4.0 porque o total antigo incluía lutas rápidas.
 
 ## Aparência dos lutadores criados pelos jogadores
 

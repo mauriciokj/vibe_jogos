@@ -225,17 +225,20 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
       })
     }
   }
-  return createServer(async(req,res)=>{
+  function originFor(req){
+    const trusted=production?req.headers.host===beta.host&&req.headers['x-forwarded-proto']==='https':
+      ['127.0.0.1','localhost'].some(host=>req.headers.host===host+':'+req.socket.localPort)
+    return trusted?(production?'https://':'http://')+req.headers.host:null
+  }
+  const server=createServer(async(req,res)=>{
     try{
-      const trusted=production?req.headers.host===beta.host&&req.headers['x-forwarded-proto']==='https':
-        ['127.0.0.1','localhost'].some(host=>req.headers.host===host+':'+res.socket.localPort)
-      validate(trusted,'Endereço inválido.',403)
-      const origin=production?'https://'+beta.host:'http://'+req.headers.host
+      const origin=originFor(req)
+      validate(origin,'Endereço inválido.',403)
       const pathname=new URL(req.url,'http://127.0.0.1').pathname
       res.setHeader('X-Content-Type-Options','nosniff')
       res.setHeader('Cache-Control','no-store')
       res.setHeader('Cross-Origin-Resource-Policy','same-origin')
-      res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/12.8.0/ https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src https://fir-d4471.firebaseapp.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'")
+      res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/12.8.0/ https://apis.google.com; connect-src 'self' "+origin.replace(/^http/,'ws')+" https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src https://fir-d4471.firebaseapp.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'")
       if(pathname==='/health'&&req.method==='GET'){
         res.setHeader('Content-Type','application/json')
         return res.end(JSON.stringify({ok:stmt('SELECT 1 ok').get().ok===1,version:beta.version}))
@@ -270,6 +273,18 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
       res.end(JSON.stringify({ticket:e.ticket,remaining:e.remaining,photoRemaining:e.photoRemaining,error:e.status?e.message:'Não foi possível processar o pedido.'}))
     }
   })
+  require('./online.cjs').attach(server,req=>{
+    const host=originFor(req)
+    if(production&&host){
+      try{limit('duel:'+ (req.headers['x-briga-ip']||req.socket.remoteAddress),30)}
+      catch{return null}
+    }
+    return host
+  },id=>{
+    const row=stmt('SELECT '+publicFields+' FROM character WHERE id=?').get(id)
+    return row&&{...row,design:JSON.parse(row.design)}
+  })
+  return server
 }
 if(require.main===module){
   process.umask(0o077)

@@ -140,14 +140,14 @@ function campo(scene,shadowTex){
     }}
   }
   let bull
-  root.animate=(fight,models)=>{
+  root.animate=(fight,rigs,side)=>{
     coils.visible=lace.visible=spinner.visible=false
     if(bull)bull.animal.visible=false
     for(const seg of cord)seg.visible=false
-    const p=fight.players.find(p=>p.id===0),model=models[0]
-    const victim=fight.players.find(p=>p.bound>0)
-    if(victim){
-      const torso=models[victim.id].body
+    const p=fight.players[side],model=rigs[side]
+    const victim=fight.players[1-side]
+    if(victim.bound>0){
+      const torso=rigs[1-side].body
       torso.updateWorldMatrix(true,false)
       torso.matrixWorld.decompose(coils.position,coils.quaternion,coils.scale)
       coils.visible=true
@@ -168,6 +168,7 @@ function campo(scene,shadowTex){
       }else prop.rotation.z=spin*p.face
     }
     for(const s of fight.shots){
+      if(s.i!==side)continue
       if(s.m.kind==='bull'){
         if(!bull)bull=makeBull()
         bull.animal.visible=true

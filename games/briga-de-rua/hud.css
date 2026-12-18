@@ -292,3 +292,27 @@ dialog:has(.venues){width:min(94vw,740px)}
   .usingPad #controller::after{display:none}
   #controller.connected{width:2.44em;padding:0}
 }
+
+/* Duels */
+#modes button{font-size:1.24em;gap:.34em;white-space:nowrap}
+#modes [data-mode=online]:not([aria-pressed=true]){color:#55f4d7;background:#12353c}
+#select:has([data-mode=online][aria-pressed=true]) #start{font-size:2.12em}
+#latency{position:absolute;right:2.3em;top:19%;background:#100a17ed;color:#52f3cf;transform:skew(-6deg);padding:.21em .62em;font-variant-numeric:tabular-nums}
+#latency.slow,#roomError{color:#ffac73}
+#roomForm{margin-top:1.55em;padding-top:1.2em;border-top:1px solid #fff2}
+#roomForm div{display:flex;gap:.7em;margin-top:.55em}
+#roomForm button{width:34%;margin:0}
+#roomCode{min-width:0;flex:1;padding:.6em;background:#100a17;color:var(--ivory);border:1px solid #967e97;font:inherit;text-transform:uppercase;letter-spacing:.06em}
+#roomCode:focus-visible{outline:2px solid var(--yellow)}
+#shareCode{text-align:center;letter-spacing:.16em;background:#100a17;padding:.2em;font:2.2em var(--title);color:#55f4d7;user-select:all;-webkit-user-select:all}
+#matchStatus{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.onlineCard{display:flex;align-items:center;gap:1em;background:#0f0916a1;padding:.6em}
+.onlineCard .portrait{position:relative;flex:none;width:3.25em}
+.onlineCard b,.onlineCard small{display:block}
+.onlineCard b{font:1.4em var(--title);text-transform:uppercase}
+.onlineCard small{font-size:1em;color:#d2c1d9}
+#againOnline:disabled{filter:grayscale(1);opacity:.7;cursor:default}
+@media(max-aspect-ratio:1/1){
+  #modes button{font-size:1.38em}
+  #latency{right:1em;top:18.5%;font-size:1.25em}
+}
