@@ -11,7 +11,9 @@ Na seleção, abra **On-line** e escolha um lutador. Vale usar os seis originais
 
 ### Execução e latência
 
-Na pasta do jogo, rode `npm ci --prefix server` e `node server/start.cjs`. Para jogar em duas janelas no Mac, abra [o duelo local](http://127.0.0.1:5191/games/briga-de-rua/?online=1) em ambas. O serviço local só escuta na interface de loopback. Para duas redes, o servidor Node precisa receber o upgrade de WebSocket em `/online` pelo proxy HTTPS do jogo. Cada sala vive em uma única instância e é descartada ao sair.
+No Mac, dê dois cliques em **Jogar Local.command** na pasta do jogo. O atalho abre [o duelo local](http://127.0.0.1:5297/games/briga-de-rua/?online=1) na porta 5297. Deixe a janela do Terminal aberta durante o jogo. Para testar a busca, abra o mesmo link em duas janelas no Mac e aperte **Buscar rival** em ambas. Para encerrar o servidor, use Control + C no Terminal.
+
+Para iniciar manualmente, rode `npm ci --prefix server` e `node server/start.cjs` na pasta do jogo. Nesse caso a porta padrão é 5191. O serviço local aceita conexões apenas do próprio computador. Para duas redes, o servidor Node precisa receber o upgrade de WebSocket em `/online` pelo proxy HTTPS do jogo. Cada sala vive em uma única instância e é descartada ao sair.
 
 O servidor valida a ficha pública e simula o combate a 120 passos por segundo. Cada mudança de controle recebe o lado, a ordem e o quadro atribuídos pelo servidor. O rival recebe a mudança imediatamente. O servidor confirma o avanço a cada seis passos ou quando há eventos e compara o estado de combate com os navegadores a cada segundo. A tela avança com o comando local antes da confirmação. Uma entrada tardia faz o navegador recalcular apenas o trecho previsto a partir do último quadro confirmado, limitado a 36 passos. Som, efeitos de impacto e pontuação usam a simulação confirmada. Um atraso maior ainda pode produzir correções visíveis.
 

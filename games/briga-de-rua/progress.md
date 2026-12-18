@@ -238,3 +238,8 @@ Original prompt: eu querp fazer um jogo inicial com 6 lutadores, pode ser nesse 
 - O servidor escolhe o lado e o quadro de cada comando e executa o combate compartilhado a 120 Hz. A tela antecipa a entrada e recalcula apenas os quadros que ainda aguardam confirmação. A fila de cada jogador preserva a direção dos especiais, defesa e agarrão. Os modelos são independentes quando os dois escolhem o mesmo lutador.
 - 169 testes locais passaram. O cliente Playwright e dois contextos Chromium verificaram fila e convite, entrada por código e por link, bloqueio, especial espelhado, chute aéreo, retorno ao treino, vitória 2 a 0 e revanche. O teste reproduzível `node tools/latency.cjs 75` registrou 26 disparos antes da confirmação, RTT mediano de 153,8 ms e resposta local mediana de 8,3 ms (p95 de 21,8 ms). A medição de resposta vai da tecla ao estado do golpe no quadro local.
 - Em um ensaio de CPU com 64 salas em memória por 2.400 passos, o p95 do lote foi 0,56 ms no Mac. O ensaio inclui a serialização das mensagens e não cobre o transporte pela internet ou a capacidade da VPS. Próxima validação em duas redes com o proxy HTTPS. Nesta versão sair ou perder o socket encerra a sala.
+
+## Inicialização do duelo no Mac
+
+- O servidor de teste temporário parou e a porta 5297 passou a recusar conexões. O atalho Jogar Local.command executa o servidor na própria janela do Terminal com o banco local do jogo, abre a seleção on-line e reutiliza uma instância existente na mesma porta.
+- Confirmei a seleção no navegador integrado e os duelos em dois contextos Chromium, com convite, busca pública, guarda, especial, salto e retorno ao treino.
