@@ -1,4 +1,4 @@
-# Briga de Rua · v2.12.2
+# Briga de Rua · v2.12.3
 
 ## Beta pública
 
@@ -8,7 +8,7 @@ O balão **Sugestões** recebe ideias, problemas, comentários de equilíbrio e 
 
 A criação paga fica desligada por padrão. Quando ativada, exige login Google e convite da beta. Cada conta tem uma criação e três edições. A fila tem no máximo três solicitações, com uma em execução por vez. Uma solicitação pode usar até duas chamadas. A configuração local continua usando o Codex do Mac.
 
-## Testar no Mac · v2.12.2
+## Testar no Mac · v2.12.3
 
 O login do jogo usa uma chave web própria do Firebase. Configure `BRIGA_FIREBASE_WEB_KEY` em `server/.env.firebase` (ignorado pelo Git) ou no ambiente. Para testar o login, use `http://localhost:5191`. A API do jogo entrega somente o identificador público do navegador. O segredo da OpenAI permanece no servidor.
 
@@ -16,7 +16,7 @@ Na raiz de Jogos, instale as dependências uma vez com `npm ci --prefix games/br
 
 Para experimentar os lutadores do vídeo sem gastar uma edição, acesse **Comunidade → Testar no treino** ou abra diretamente o [Farol](http://localhost:5191/games/briga-de-rua/?treino=farol) ou a [Cadência](http://localhost:5191/games/briga-de-rua/?treino=cadencia).
 
-1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.12.2&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
+1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.12.3&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
 2. Preencha nome, cidade, aparência, arena, dois especiais livres e dois especiais de barra. Clique em **Gerar com Codex**.
 3. Confira o visual, a arena, as quatro sequências e o consumo de tokens. **Testar no treino** já dá duas barras. Use **B** para recarregar e **P → Voltar à prévia** para avaliar, editar ou registrar.
 4. **Registrar lutador** ocupa a vaga da conta e publica apenas a ficha jogável nesta instalação. Até registrar, a prévia é privada e pode ser substituída. Depois, o cartão fica à esquerda dos originais. **Comunidade** lista os demais criados e pode ser usada sem login.
@@ -152,6 +152,8 @@ Na prévia, os tokens correspondem à execução pelo Codex. Para estimar o pre�
 | Mais usados | Entradas na torre com o lutador, inclusive por visitantes | Mais entradas primeiro |
 
 ## Como os rankings funcionam
+
+No site, o [ranking geral](https://brigaderua.flowofdevelopment.com/?ranking=usos) agrega todas as partidas da torre, inclusive as de visitantes sem login. A classificação abre pelos usos e também permite [ordenar por vitórias](https://brigaderua.flowofdevelopment.com/?ranking=vitorias). O servidor de desenvolvimento e o treino offline usam dados separados.
 
 Um uso é uma entrada na torre. Cada duelo vencido em melhor de três vale uma vitória. Quem entrar uma vez com o Vulto e vencer três rivais soma um uso e três vitórias ao Vulto. Reiniciar a luta no mesmo andar preserva o uso. Rounds individuais, treino, prévia, luta rápida e rivais automáticos ficam de fora. A ordem da torre é definida pelas vitórias no início da subida. O ranking começa do zero na v2.4.0 porque o total antigo incluía lutas rápidas.
 

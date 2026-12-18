@@ -201,3 +201,9 @@ Original prompt: eu querp fazer um jogo inicial com 6 lutadores, pode ser nesse 
 - A chave de navegador do Briga de Rua passa a ser configurada fora do Git. O cliente recebe somente a chave web de autenticação pela rota pública `GET /api/briga/firebase`.
 - O navegador envia apenas a origem ao serviço de autenticação. A chave dedicada tem restrições de sites e APIs no Google Cloud. O escopo do login continua vinculado ao mesmo projeto Firebase e aos UIDs existentes.
 - 144 testes locais passaram, incluindo ausência de configuração, formato inválido, leitura restrita à chave pública e bloqueio de acesso ao arquivo de ambiente.
+
+## v2.12.3 · Ranking geral da torre
+
+- A seleção e o ranking identificam o total compartilhado do site e separam os números do servidor de testes ou do navegador sem conexão. O placar abre por usos, com links diretos em `?ranking=usos` e `?ranking=vitorias`.
+- O cliente aplica o total devolvido pelo servidor e consulta o ranking a cada 20 segundos durante a seleção ou com a classificação aberta. As partidas em curso preservam a ordem da torre. A contagem histórica continua nas tabelas existentes.
+- 145 testes passaram. Em dois contextos Chromium com SQLite descartável, uma entrada na segunda sessão atualizou o total exibido pela primeira sem trocar a ordenação. Telas conferidas em 1280×740 e 375×812.

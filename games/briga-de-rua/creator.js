@@ -1,7 +1,8 @@
 // Google accounts, drafts and tower records. Only a registered sheet enters the shared roster.
 const Creator=(()=>{
   let account={},ready,connected=false,run,trial,busy=false
-  let updates=Promise.resolve()
+  let updates=Promise.resolve(),loading=true,syncFailed=false,revision=0
+  const scope=()=>loading?'Carregando…':!connected?'Neste navegador':syncFailed?'Sem conexão':account.beta?'Torre · Geral':'Torre · Local'
   const box=()=>document.getElementById('workshop')
   const mine=()=>account.mine
   async function request(op,body){
@@ -19,10 +20,16 @@ const Creator=(()=>{
   }
   function numbers(id){
     const n=uses[id]||0,w=wins[id]||0
-    $('towerNumbers').textContent=n+(n===1?' uso':' usos')+' · '+w+(w===1?' vitória':' vitórias')
+    $('towerScope').textContent=scope()
+    $('towerNumbers').textContent=loading?'—':n+(n===1?' uso':' usos')+' · '+w+(w===1?' vitória':' vitórias')
+    $('scoreCard').setAttribute('aria-label','Ver ranking da torre · '+scope()+' · '+$('towerNumbers').textContent)
     $('community').classList.toggle('picked',id>=6&&id!==mine())
   }
   function stats(values){
+    // Each response is a complete snapshot. Fighters with no entries have no SQL row.
+    revision++
+    loading=syncFailed=false
+    wins.fill(0);uses.fill(0)
     for(const row of values){
       uses[row.fighter]=row.uses
       wins[row.fighter]=row.wins
@@ -44,9 +51,10 @@ const Creator=(()=>{
     wins[f.id]??=0;uses[f.id]??=0
     return f
   }
-  async function refresh(){
+  async function refresh(background=false){
     await updates
     const state=await request('catalog')
+    if(background&&(fight||modal||busy||box().open&&!$('rankRows')))return
     connected=true
     account=state
     for(const sheet of state.fighters)if(!roster[sheet.id])insert(sheet)
@@ -60,8 +68,22 @@ const Creator=(()=>{
       save('towerStats',roster.map(f=>({fighter:f.id,uses:uses[f.id],wins:wins[f.id]})))
       return
     }
-    updates=updates.then(()=>request('tower',event)).catch(()=>request('tower',event))
-      .catch(()=>{$('scoreCard').title='Falha ao sincronizar o ranking local.'})
+    const send=()=>request('tower',event)
+    const saved=updates.then(send).catch(send)
+    // Reconcile optimistic counts with the shared totals after the last queued event.
+    const tail=saved.then(rows=>{
+      if(updates===tail)stats(rows)
+    }).catch(()=>{
+      syncFailed=true
+      if(!fight)numbers(player)
+    })
+    updates=tail
+  }
+  async function beforeTower(){
+    if(loading)await ready
+    if(!connected&&location.protocol==='https:'){
+      try{await refresh()}catch{/* A torre offline fica apenas neste navegador. */}
+    }
   }
   function enterTower(id){
     run={run:crypto.randomUUID(),fighter:id,won:new Set()}
@@ -115,7 +137,7 @@ const Creator=(()=>{
   function googleButton(link=false){
     if(!account.beta&&location.hostname!=='localhost'){
       $('googleLogin').textContent='Abrir criador em localhost'
-      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.12.2&criar=1')
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.12.3&criar=1')
       return
     }
     GoogleLogin.prepare().catch(()=>{})
@@ -425,17 +447,69 @@ const Creator=(()=>{
       close();choose(Number(b.dataset.other))
     }
   }
-  function ranking(key='wins'){
+  function rankRows(key){
     const other=key==='uses'?'wins':'uses'
     const list=roster.map(f=>({id:f.id,name:f.name,uses:uses[f.id],wins:wins[f.id]}))
       .sort((a,b)=>b[key]-a[key]||b[other]-a[other]||a.name.localeCompare(b.name,'pt-BR'))
-    page('Ranking da torre','<p class="note">Um uso por entrada na torre. Uma vitória por duelo vencido pelo jogador em melhor de três. Treino e luta rápida ficam de fora.</p>'+
-      '<div id="sortRank"><button data-sort="wins" aria-pressed="'+(key==='wins')+'">Mais vitórias</button><button data-sort="uses" aria-pressed="'+(key==='uses')+'">Mais usados</button></div>'+
-      '<div class="rankRow rankHead"><span>#</span><span>Lutador</span><span>Usos</span><span>Vitórias</span></div>'+
-      list.map((f,i)=>'<button data-rank="'+f.id+'" class="rankRow" aria-pressed="'+(player===f.id)+'"><b>'+(i+1)+'</b><span>'+portrait(f.id)+f.name+'</span><b>'+f.uses+'</b><b>'+f.wins+'</b></button>').join('')+
-      '<p class="note">'+(connected?'Dados deste servidor local':'Dados deste navegador')+'</p>')
-    for(const b of box().querySelectorAll('[data-sort]'))b.onclick=()=>ranking(b.dataset.sort)
-    for(const b of box().querySelectorAll('[data-rank]'))b.onclick=()=>{close();choose(Number(b.dataset.rank))}
+    for(const b of box().querySelectorAll('[data-sort]'))b.setAttribute('aria-pressed',b.dataset.sort===key)
+    const rows=$('rankRows')
+    rows.dataset.order=key
+    const selected=document.activeElement?.dataset.rank
+    rows.innerHTML='<div class="rankRow rankHead"><span>#</span><span>Lutador</span><span>Usos</span><span>Vitórias</span></div>'+
+      list.map((f,i)=>'<button data-rank="'+f.id+'" class="rankRow" aria-pressed="'+(player===f.id)+'"><b>'+(i+1)+'</b><span>'+portrait(f.id)+f.name+'</span><b>'+f.uses+'</b><b>'+f.wins+'</b></button>').join('')
+    for(const b of rows.querySelectorAll('[data-rank]'))b.onclick=()=>{close();choose(Number(b.dataset.rank))}
+    if(selected)rows.querySelector('[data-rank="'+selected+'"]')?.focus({preventScroll:true})
+  }
+  function ranking(key='uses'){
+    const shared=connected&&account.beta
+    const title=shared?'Ranking geral':'Ranking local'
+    const detail=shared?'Todos os jogadores, inclusive visitantes':connected?'Somente neste servidor de teste':'Somente neste navegador'
+    page(title,'<div id="rankScope">'+icon('tower')+'Torre · '+detail+'</div>'+
+      '<div id="sortRank"><button data-sort="uses">Mais usados</button><button data-sort="wins">Mais vitórias</button></div>'+
+      '<div id="rankRows"></div>'+
+      '<p class="note">Cada entrada na torre conta um uso. Cada duelo vencido em melhor de três conta uma vitória. Treinos e lutas rápidas ficam de fora.</p>')
+    for(const b of box().querySelectorAll('[data-sort]'))b.onclick=()=>rankRows(b.dataset.sort)
+    rankRows(key)
+    rankStatus()
+  }
+  function rankStatus(){
+    if(!box().open||!$('rankRows'))return
+    $('workError').textContent=syncFailed?'Não foi possível atualizar o ranking. Os números podem estar desatualizados.':''
+  }
+  async function openRanking(){
+    if(busy||fight||box().open)return
+    await ready
+    try{await refresh()}catch{syncFailed=connected}
+    if(!fight&&!modal&&!box().open)ranking()
+  }
+  let syncing=false
+  async function syncRanking(){
+    if(loading||syncing||document.hidden||fight||modal||busy||box().open&&!$('rankRows'))return
+    if(!connected&&location.protocol!=='https:')return
+    syncing=true
+    try{
+      await updates
+      const version=revision
+      const rows=connected?await request('ranking'):null
+      if(fight||modal||busy||revision!==version||box().open&&!$('rankRows'))return
+      const order=box().open&&$('rankRows')?.dataset.order
+      if(!rows||rows.some(row=>!roster[row.fighter])){
+        await refresh(true)
+        if(order&&box().open&&$('rankRows'))ranking(order)
+      }else{
+        const changed=rows.some(r=>uses[r.fighter]!==r.uses||wins[r.fighter]!==r.wins)||
+          rows.length!==uses.filter(Boolean).length
+        if(changed||syncFailed){
+          stats(rows)
+          if(order)rankRows(order)
+        }
+      }
+    }catch{
+      if(connected){
+        syncFailed=true
+        if(!fight)numbers(player)
+      }
+    }finally{syncing=false;rankStatus()}
   }
   async function open(view){
     if(busy||fight||box().open)return
@@ -457,9 +531,16 @@ const Creator=(()=>{
     if(!sample&&new URLSearchParams(location.search).get('criar')==='1')ready.then(()=>$('createFighter').click())
     $('suggestions').onclick=()=>open(suggestions)
     $('community').onclick=()=>open(community)
-    $('scoreCard').onclick=$('ranking').onclick=()=>open(()=>ranking())
+    $('scoreCard').onclick=$('ranking').onclick=()=>openRanking()
+    const sort=new URLSearchParams(location.search).get('ranking')
+    if(!sample&&sort&&!new URLSearchParams(location.search).has('criar')){
+      ready.then(()=>{if(!fight&&!modal&&!box().open)ranking(sort==='vitorias'?'wins':'uses')})
+    }
+    setInterval(syncRanking,20000)
+    document.addEventListener('visibilitychange',syncRanking)
+    window.addEventListener('online',syncRanking)
     box().oncancel=e=>{if(busy)e.preventDefault()}
     box().onclose=release
   }
-  return {init,numbers,portrait:makePortrait,mine,enterTower,victory,leaveTrial,testing:()=>!!trial,guestTrial:()=>trial?.back===community}
+  return {init,numbers,portrait:makePortrait,mine,beforeTower,enterTower,victory,leaveTrial,testing:()=>!!trial,guestTrial:()=>trial?.back===community}
 })()

@@ -97,6 +97,36 @@ test('A torre exige o navegador que iniciou a partida e etapas em ordem',async t
   await call('tower',{...run,enemy:1},200,session)
   assert.deepEqual((await call('ranking')).json,[{fighter:0,uses:1,wins:1}])
 })
+test('Ranking geral soma entradas e duelos de visitantes e contas em navegadores distintos',async t=>{
+  const {call,db}=await site(t)
+  const first=(await call('catalog')).session
+  const second=(await call('catalog')).session
+  const login=(await call('google',{idToken:'guest'})).session
+  assert.notEqual(first.cookie,second.cookie)
+  const logged={cookie:second.cookie+'; '+login.cookie}
+  const entries=[
+    {run:randomUUID(),fighter:3,ladder:[0,1,2,4,5]},
+    {run:randomUUID(),fighter:3,ladder:[1,0,2,4,5]},
+    {run:randomUUID(),fighter:0,ladder:[3,1,2,4,5]}
+  ]
+  for(const [i,session] of [first,logged,second].entries()){
+    const entry=entries[i]
+    await call('tower',entry,200,session)
+    await call('tower',entry,200,session)
+    if(i===2)continue
+    for(const enemy of entry.ladder.slice(0,i+1)){
+      db.prepare('UPDATE tower_progress SET last_at=last_at-3500 WHERE run=?').run(entry.run)
+      const result={run:entry.run,fighter:entry.fighter,enemy}
+      await call('tower',result,200,session)
+      await call('tower',result,200,session)
+    }
+  }
+  const expected=[{fighter:0,uses:1,wins:0},{fighter:3,uses:2,wins:3}]
+  for(const session of [first,logged,{}]){
+    assert.deepEqual((await call('catalog',null,200,session)).json.stats,expected)
+    assert.deepEqual((await call('ranking',null,200,session)).json,expected)
+  }
+})
 test('Custo inclui leitura e gravação de cache e a correção automática. Trava persiste sem retorno',async t=>{
   const db=openStore(':memory:')
   t.after(()=>db.close())

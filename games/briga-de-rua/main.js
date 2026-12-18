@@ -187,7 +187,11 @@ dialog.onclick=e=>{
   const b=dialog.getBoundingClientRect()
   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeDialog()
 }
-function begin(){
+async function begin(){
+  if(mode==='tower'&&!fight){
+    await Creator.beforeTower()
+    if(mode!=='tower'||fight||$('workshop').open||modal&&modal!=='tower')return
+  }
   level=0
   ladder=mode==='tower'?tower(player,wins):[rival]
   if(mode==='tower')Creator.enterTower(player)
@@ -552,6 +556,7 @@ window.render_game_to_text=()=>JSON.stringify({
   selected:roster[player].name,enemy:roster[fight?.players[1].id??previewEnemy()].name,muted,
   arena:venue().name,round:practice?undefined:duel?.round,score:practice?undefined:duel?.score,duelWinner:duel?.winner,
   ladder:(fight?ladder:tower(player,wins)).map(i=>roster[i].name),stage:level+1,
+  rankingScope:$('towerScope').textContent,rankingOrder:$('sortRank')&&$('workshop').open?$('sortRank').querySelector('[aria-pressed=true]').dataset.sort:null,
   localWins:roster.map(f=>[f.name,wins[f.id]]),towerUses:roster.map(f=>[f.name,uses[f.id]]),
   coordinates:'x direita, y altura, chão em y=0. Arena x de -4.85 a 4.85.',
   keys:'Setas, [ e ] trocam a arena na seleção livre, Q/W altos, A/S baixos, trás + A agarrão de perto, ↓ + Q/W agachado, Espaço defesa, ↓ + Espaço defesa baixa, G golpes, P pausa, F tela cheia, Espaço inicia',

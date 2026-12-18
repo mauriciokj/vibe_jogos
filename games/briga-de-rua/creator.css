@@ -85,7 +85,11 @@
 .skillRow span{display:flex;gap:.22em;color:var(--yellow);white-space:nowrap}
 .skillRow kbd{padding:.3em}
 #workshop .scriptTag{display:inline-block;margin-left:.7em;font-size:.59em;vertical-align:middle;text-transform:uppercase;color:#75eed2;letter-spacing:.055em}
-#sortRank{display:flex;gap:.38em;margin:1.1em 0 .75em}
+#rankScope{display:flex;align-items:center;gap:.42em;font-size:.97em;color:#73ffdf}
+#rankScope svg{width:1em;height:1em;flex:none}
+#sortRank{display:flex;gap:.48em;margin:1em .1em .65em}
+#rankRows[data-order=uses] .rankRow>:nth-child(3),#rankRows[data-order=wins] .rankRow>:nth-child(4){color:var(--yellow)}
+#rankRows .rankRow{font-variant-numeric:tabular-nums}
 #sortRank button{background:#43384a;flex:1;padding:.7em .3em;transform:skew(-6deg)}
 #sortRank button[aria-pressed=true]{background:var(--red)}
 .rankRow{display:grid;grid-template-columns:1.85em 1fr 3.3em 4.16em;width:100%;border-bottom:1px solid #ffffff24;text-align:left;align-items:center;gap:.23em;padding:.48em .27em}
