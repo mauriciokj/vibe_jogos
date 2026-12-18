@@ -1,4 +1,4 @@
-# Briga de Rua · v2.14.0
+# Briga de Rua · v2.14.1
 
 ## Beta pública
 
@@ -26,7 +26,7 @@ Cada vaga guarda sua própria prévia, visual, golpes, arena e saldo de criaçã
 
 O pacote máximo em teste inclui cinco vagas de cortesia além da primeira. As mesmas regras de combate e moderação valem para todos. A concessão é feita no servidor, sem processar pagamentos. Preços a avaliar em uma etapa futura incluem R$ 4,90 por uma vaga extra, R$ 9,90 por três e R$ 14,90 por cinco.
 
-## Testar no Mac · v2.14.0
+## Testar no Mac · v2.14.1
 
 O login do jogo usa uma chave web própria do Firebase. Configure `BRIGA_FIREBASE_WEB_KEY` em `server/.env.firebase` (ignorado pelo Git) ou no ambiente. Para testar o login, use `http://localhost:5191`. A API do jogo entrega somente o identificador público do navegador. O segredo da OpenAI permanece no servidor.
 
@@ -34,7 +34,7 @@ Na raiz de Jogos, instale as dependências uma vez com `npm ci --prefix games/br
 
 Para experimentar os lutadores do vídeo sem gastar uma edição, acesse **Comunidade → Testar no treino** ou abra diretamente o [Farol](http://localhost:5191/games/briga-de-rua/?treino=farol) ou a [Cadência](http://localhost:5191/games/briga-de-rua/?treino=cadencia).
 
-1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.14.0&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
+1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.14.1&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
 2. Preencha nome, cidade, aparência, arena, dois especiais livres e dois especiais de barra. Clique em **Gerar com Codex**.
 3. Confira o visual, a arena, as quatro sequências e o consumo de tokens. **Testar no treino** já dá duas barras. Use **B** para recarregar e **P → Voltar à prévia** para avaliar, editar ou registrar.
 4. **Registrar lutador** ocupa a vaga da conta e publica apenas a ficha jogável nesta instalação. Até registrar, a prévia é privada e pode ser substituída. Depois, o cartão fica à esquerda dos originais. **Comunidade** lista os demais criados e pode ser usada sem login.
@@ -66,7 +66,9 @@ O resumo mostra contagem e média por espaço de golpe e no total. Baixas são n
 
 ### Autenticação e histórico privado
 
-O navegador usa o projeto Firebase do Game Hub para entrar com Google e troca o token de identidade por uma sessão local de até uma hora. O servidor [verifica o token com o Firebase Admin](https://firebase.google.com/docs/auth/admin/verify-id-tokens), exige login Google recente com e-mail verificado e associa a sessão à conta do banco. A sessão termina ao sair ou expirar. Revogar o acesso no Google não encerra imediatamente uma sessão já emitida pelo jogo. Ao vincular uma conta local, o jogo encerra as sessões antigas e remove a senha local.
+**Manter conectado neste dispositivo** vem marcado ao entrar com Google. No mesmo navegador, o login continua ao fechar e reabrir o jogo. Ele vence após 30 dias sem uso ou 90 dias desde o login, o que ocorrer primeiro. Abrir o jogo, usar o criador e jogar a torre renovam o prazo de inatividade. A atualização automática do ranking não o renova. Para um computador compartilhado, desmarque a opção e use **Sair da conta** ao terminar. Sem a opção, o cookie é temporário e o servidor limita a sessão a uma hora.
+
+O servidor [verifica o token com o Firebase Admin](https://firebase.google.com/docs/auth/admin/verify-id-tokens) e exige um login Google recente com e-mail verificado. O Firebase fica em memória apenas durante essa troca. O jogo emite seu próprio cookie de sessão HttpOnly. Na beta ele exige HTTPS. O banco guarda o hash do identificador, o prazo de inatividade e o limite absoluto da sessão persistente. Sair ou trocar de conta invalida a sessão anterior deste navegador. Revogar o acesso no Google não encerra imediatamente uma sessão já emitida pelo jogo. Ao vincular uma conta local, o jogo encerra as sessões antigas e remove a senha local.
 
 O F12 mostra o login e os dados enviados ao servidor do jogo. O Codex roda no servidor. O jogo rejeita o reenvio de um pedido já processado e exige uma nova autorização de envio para cada geração. Mesmo que alguém imite a interface, o servidor confere a sessão e a cota da conta. Um jogador autenticado ainda pode enviar pedidos próprios dentro do limite. O servidor também limita as tentativas de login e o volume de envios por minuto. A torre continua aberta para visitantes.
 

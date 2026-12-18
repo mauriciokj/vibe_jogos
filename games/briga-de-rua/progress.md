@@ -225,3 +225,9 @@ Original prompt: eu querp fazer um jogo inicial com 6 lutadores, pode ser nesse 
 - A primeira vaga preserva personagens, edições, prévias, avaliações e estatísticas existentes. O servidor valida a vaga com a sessão Google e o pacote liberado no banco. As vagas extras têm saldos independentes de foto e criação. A fila e o limite de gastos continuam compartilhados. A cortesia não gera pagamentos.
 - O menu mostra as seis vagas do pacote máximo, com acesso por texto ou foto e retorno às prévias. Um personagem próprio permanece ao lado dos originais na seleção. Cada ID mantém a sua posição no ranking.
 - 154 testes passaram, incluindo migração, proteção contra vaga indevida, isolamento de prévias e limite de seis. O teste Chromium com dados descartáveis percorreu as cinco vagas extras no computador e conferiu o menu no celular. Próxima etapa comercial, se aprovada, é a integração de pagamentos confirmados pelo servidor.
+
+## v2.14.1 · Manter conectado
+
+- Login Google com persistência marcada por padrão. A sessão do jogo é válida por até 90 dias e expira depois de 30 dias sem uso. A consulta automática ao ranking não renova a sessão. Quem desmarca a opção recebe um cookie temporário com limite de uma hora no servidor. Sessões emitidas antes da atualização conservam o prazo anterior.
+- O servidor mantém o identificador da sessão durante a renovação para preservar os envios do criador. Sair e trocar a conta revogam a sessão daquele navegador. A sessão local legada continua com 15 minutos.
+- 158 testes passaram. Em Chromium com HTTPS e login Google simulado, o formulário foi enviado após um avanço de duas horas. Após reiniciar o navegador e o servidor de teste com um avanço de mais 24 dias, a prévia e as seis vagas continuaram acessíveis. Também conferidos o logout e a opção temporária no celular emulado.

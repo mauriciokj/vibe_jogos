@@ -2,6 +2,9 @@ const {randomBytes,createHash,scrypt,timingSafeEqual}=require('node:crypto')
 const {promisify}=require('node:util')
 const hash=promisify(scrypt)
 const projectId='fir-d4471'
+const daySeconds=24*60*60
+const rememberSeconds=90*daySeconds
+const idleMs=30*daySeconds*1000
 const random=()=>randomBytes(24).toString('hex')
 const digest=value=>createHash('sha256').update(value).digest('hex')
 const validate=(pass,message,status=400)=>{if(!pass)throw Object.assign(Error(message),{status})}
@@ -19,6 +22,9 @@ function setup(db){
       account INTEGER PRIMARY KEY REFERENCES account(id), uid TEXT NOT NULL UNIQUE, subject_hash TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS google_redeemed(token_hash TEXT PRIMARY KEY,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS google_session(token TEXT PRIMARY KEY REFERENCES session(token) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS remembered_session(
+      token TEXT PRIMARY KEY REFERENCES google_session(token) ON DELETE CASCADE,
+      valid_until INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS session_account ON session(account);`)
 }
 let auth
@@ -37,14 +43,25 @@ function accounts(db,verifyToken=verify,production=false){
   const find=session=>stmt(`SELECT account.id,login, google_session.token IS NOT NULL AS verified
     FROM session JOIN account ON account.id=session.account LEFT JOIN google_session USING(token)
     WHERE session.token=? AND expires>?`).get(session,Date.now())
-  function openSession(session,account,verified,expires){
+  // Only explicitly persistent game sessions slide. Keep the same opaque ID
+  // so an open creator's ticket stays valid. Never extend the absolute limit.
+  function touch(session){
+    const now=Date.now()
+    stmt(`UPDATE session AS s SET expires=min(r.valid_until,?)
+      FROM remembered_session AS r
+      WHERE s.token=? AND s.token=r.token AND s.expires>? AND s.expires<r.valid_until
+        AND s.expires<?`).run(now+idleMs,session,now,now+idleMs-60000)
+  }
+  function openSession(session,account,verified,expires,validUntil){
     const token=random()
     stmt('DELETE FROM session WHERE expires<=? OR token=?').run(Date.now(),session)
-    stmt('INSERT INTO session VALUES (?,?,?)').run(digest(token),account,expires)
-    if(verified)stmt('INSERT INTO google_session VALUES (?)').run(digest(token))
+    const key=digest(token)
+    stmt('INSERT INTO session VALUES (?,?,?)').run(key,account,expires)
+    if(verified)stmt('INSERT INTO google_session VALUES (?)').run(key)
+    if(validUntil)stmt('INSERT INTO remembered_session(token,valid_until) VALUES (?,?)').run(key,validUntil)
     return token
   }
-  const cookie=(res,token,ttl)=>res.setHeader('Set-Cookie',(production?'__Host-briga_session='+token+'; Secure; Path=/':'briga_session='+token+'; Path=/api/briga')+'; HttpOnly; SameSite=Strict; Max-Age='+ttl)
+  const cookie=(res,token,ttl)=>res.setHeader('Set-Cookie',(production?'__Host-briga_session='+token+'; Secure; Path=/':'briga_session='+token+'; Path=/api/briga')+'; HttpOnly; SameSite=Strict'+(ttl==null?'':'; Max-Age='+ttl))
   async function signIn(op,session,input,res){
     if(op==='logout'){
       stmt('DELETE FROM session WHERE token=?').run(session)
@@ -70,7 +87,8 @@ function accounts(db,verifyToken=verify,production=false){
       cookie(res,token,900)
       return {ok:true}
     }
-    const {idToken}=input
+    const {idToken,remember=true}=input
+    validate(typeof remember==='boolean','Escolha se deseja manter a sessão.')
     const invalid='Entre novamente com uma conta Google verificada.'
     validate(typeof idToken==='string'&&idToken.length>0&&idToken.length<=10000,invalid,401)
     let claims
@@ -85,8 +103,11 @@ function accounts(db,verifyToken=verify,production=false){
       Number.isSafeInteger(claims.auth_time)&&Math.abs(claims.auth_time*1000-now)<=300000&&
       Number.isSafeInteger(claims.exp)&&claims.exp*1000>now,invalid,401)
     const subjectHash=digest(subject)
-    const ttl=Math.min(3600,Math.floor((claims.exp*1000-now)/1000))
-    validate(ttl>0,invalid,401)
+    // A fresh Firebase ID token authenticates the exchange only. The browser
+    // gets a server-revocable game cookie, never a persistent Firebase token.
+    const shortTTL=Math.min(3600,Math.floor((claims.exp*1000-now)/1000))
+    validate(shortTTL>0,invalid,401)
+    const ttl=remember?rememberSeconds:shortTTL
     const token=transaction(db,()=>{
       stmt('DELETE FROM google_redeemed WHERE expires<=?').run(now)
       validate(stmt('INSERT OR IGNORE INTO google_redeemed VALUES (?,?)').run(digest(idToken),claims.exp*1000).changes,invalid,401)
@@ -119,11 +140,12 @@ function accounts(db,verifyToken=verify,production=false){
         id=stmt("INSERT INTO account(login,salt,secret) VALUES (?,'',X'')").run('google:'+random().slice(0,10)).lastInsertRowid
       }
       if(!existing)stmt('INSERT INTO google_identity(account,uid,subject_hash) VALUES (?,?,?)').run(id,claims.uid,subjectHash)
-      return openSession(session,id,true,now+ttl*1000)
+      const limit=now+ttl*1000
+      return openSession(session,id,true,remember?now+idleMs:limit,remember?limit:null)
     })
-    cookie(res,token,ttl)
+    cookie(res,token,remember?ttl:null)
     return {ok:true}
   }
-  return {find,signIn}
+  return {find,signIn,touch}
 }
 module.exports={setup,accounts,transaction,random,digest,validate}

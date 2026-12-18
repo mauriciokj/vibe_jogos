@@ -33,7 +33,7 @@ test('Só um token Google verificado e recente estabelece a sessão, sem aceitar
   for(const idToken of ['invalid','other','expired','stale','unverified'])await api('google',{idToken},'',401)
   assert.equal(db.prepare('SELECT count(*) n FROM account').get().n,0)
   const {cookie,header}=await api('google',{idToken:'alpha',uid:'beta'})
-  assert.match(header,/HttpOnly; SameSite=Strict; Max-Age=3\d{3}/)
+  assert.match(header,/HttpOnly; SameSite=Strict; Max-Age=7776000$/)
   await api('google',{idToken:'alpha'},'',401)
   await api('google',{idToken:'duplicate'},'',403)
   const {json}=await api('catalog',undefined,cookie)
@@ -79,4 +79,79 @@ test('Abrir o Google antes da vinculação não impede recuperar a conta local, 
   const linked=await api('link-google',{idToken:'alpha:2'},old.cookie)
   assert.equal((await api('catalog',undefined,linked.cookie)).json.login,'pampa')
   assert.equal((await api('catalog',undefined,fresh.cookie)).json.verified,false)
+})
+
+const day=86400000
+function clock(t){
+  const start=Math.floor(Date.now()/1000)*1000
+  let now=start
+  t.mock.method(Date,'now',()=>now)
+  return elapsed=>{now=start+elapsed}
+}
+test('O login lembrado atravessa a primeira hora, preserva o ticket e renova só com uso do jogo',async t=>{
+  const at=clock(t)
+  const {api,db}=await setup(t)
+  const start=Date.now()
+  const {cookie,header}=await api('google',{idToken:'titular',remember:true})
+  assert.match(header,/HttpOnly; SameSite=Strict; Max-Age=7776000$/)
+  const expiry=()=>db.prepare('SELECT expires FROM session').get().expires
+  const initial=(await api('catalog',undefined,cookie)).json
+  assert.equal(expiry(),start+30*day)
+  at(3700000)
+  const reopened=await api('catalog',undefined,cookie)
+  assert.equal(reopened.json.verified,true)
+  assert.equal(reopened.json.ticket,initial.ticket)
+  assert.equal(reopened.header,null)
+  assert.equal(expiry(),Date.now()+30*day)
+  at(18*day)
+  await api('ranking',undefined,cookie)
+  assert.equal(expiry(),start+3700000+30*day)
+  for(const n of [28,56,84]){
+    at(n*day)
+    const {json}=await api('catalog',undefined,cookie)
+    assert.equal(json.ticket,initial.ticket)
+    assert.equal(expiry(),start+Math.min(n+30,90)*day)
+  }
+  at(90*day)
+  assert.equal((await api('catalog',undefined,cookie)).json.verified,false)
+  await api('photo',{ticket:initial.ticket},cookie,401)
+})
+test('Trinta dias sem uso encerram a sessão. Consultar o ranking não a mantém viva',async t=>{
+  const at=clock(t)
+  const {api,db}=await setup(t)
+  const {cookie}=await api('google',{idToken:'pausa'})
+  at(29*day)
+  await api('ranking',undefined,cookie)
+  at(30*day)
+  assert.equal((await api('catalog',undefined,cookie)).json.verified,false)
+  await api('generate',{},cookie,401)
+  await api('google',{idToken:'pausa:novo'})
+  assert.equal(db.prepare('SELECT count(*) n FROM remembered_session').get().n,1)
+  assert.equal((await api('catalog',undefined,cookie)).json.verified,false)
+})
+test('Sair e trocar a conta invalidam o login anterior mesmo dentro do prazo',async t=>{
+  const {api,db}=await setup(t)
+  const first=await api('google',{idToken:'um'})
+  const second=await api('google',{idToken:'dois'},first.cookie)
+  assert.notEqual(first.cookie,second.cookie)
+  assert.equal((await api('catalog',undefined,first.cookie)).json.verified,false)
+  assert.equal((await api('catalog',undefined,second.cookie)).json.verified,true)
+  const other=await api('google',{idToken:'dois:outro-dispositivo'})
+  const cleared=await api('logout',{},second.cookie)
+  assert.match(cleared.header,/Max-Age=0$/)
+  assert.equal((await api('catalog',undefined,second.cookie)).json.verified,false)
+  assert.equal((await api('catalog',undefined,other.cookie)).json.verified,true)
+  assert.equal(db.prepare('SELECT count(*) n FROM remembered_session').get().n,1)
+})
+test('Desmarcar a opção deixa o cookie temporário e o servidor limita a sessão a uma hora',async t=>{
+  const at=clock(t)
+  const {api,db}=await setup(t)
+  await api('google',{idToken:'inválido',remember:'true'},'',400)
+  const {cookie,header}=await api('google',{idToken:'temporario',remember:false})
+  assert.doesNotMatch(header,/Max-Age|Expires/i)
+  assert.equal(db.prepare('SELECT count(*) n FROM remembered_session').get().n,0)
+  at(3599000)
+  assert.equal((await api('catalog',undefined,cookie)).json.verified,true)
+  at(3600000)
+  assert.equal((await api('catalog',undefined,cookie)).json.verified,false)
 })

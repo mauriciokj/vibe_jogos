@@ -109,6 +109,9 @@ function create({db,generate,production=false,vision=production?undefined:ai.loc
     const total=slotRequest&&user?.verified?slots.capacity(db,user.id):1
     const requested=slotRequest&&user?.verified?req.headers['x-briga-slot']??'1':'1'
     validate(/^[1-6]$/.test(requested)&&Number(requested)<=total,'Essa vaga não está liberada para esta conta.',403)
+    // The public ranking polls every 20 seconds, even in an idle tab.
+    // Only game visits, creator actions and tower activity renew the login.
+    if(user?.verified&&(slotRequest||op==='tower'))accounts.touch(session)
     const position=Number(requested),log=history.history(db,position)
     const ticket=()=>user?.verified?log.ticket(user.id,session):undefined
     if(op==='catalog'){

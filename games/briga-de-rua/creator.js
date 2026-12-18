@@ -141,16 +141,18 @@ const Creator=(()=>{
       }
     }
   }
+  const rememberChoice='<label class="remember"><input type="checkbox" id="rememberLogin" checked>'+
+    '<span>Manter conectado neste dispositivo</span></label>'
   function googleButton(link=false,photo=false){
     if(!account.beta&&location.hostname!=='localhost'){
       $('googleLogin').textContent='Abrir criador em localhost'
-      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+(photo?'?foto=1':'?v=2.14.0&criar=1'))
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+(photo?'?foto=1':'?v=2.14.1&criar=1'))
       return
     }
     GoogleLogin.prepare().catch(()=>{})
     $('googleLogin').onclick=()=>wait($('googleLogin'),'Aguardando o Google…',async()=>{
       const idToken=await GoogleLogin.signIn()
-      await request(link?'link-google':'google',{idToken})
+      await request(link?'link-google':'google',{idToken,remember:$('rememberLogin').checked})
       await refresh(false,1)
       await enterCreator(photo)
     })
@@ -178,7 +180,7 @@ const Creator=(()=>{
     page(photo?'Testar minha foto':'Crie seu personagem',
       (photo?'<p>Entre com a conta do seu lutador. Você pode testar outro visual no treino sem alterar o personagem ou gastar uma edição.</p>':
         '<p>Entre para criar e testar seu lutador. Cada vaga inclui uma geração inicial e três edições.</p>')+
-      '<button id="googleLogin" class="primary">Entrar com Google</button>'+
+      rememberChoice+'<button id="googleLogin" class="primary">Entrar com Google</button>'+
       (account.beta?'<p class="note">Na beta, a criação com IA é exclusiva para convidados. Você pode jogar e enviar sugestões sem entrar.</p>':location.hostname==='localhost'?
         '<p class="note">Já criou um lutador neste Mac? Acesse sua conta local antes do primeiro login com Google para manter seu progresso.</p>'+
         '<button class="ghost" id="switchLogin">Já tenho conta local</button>':
@@ -189,7 +191,7 @@ const Creator=(()=>{
   function linkAccount(photo){
     page('Vincular conta',identityRow()+
       '<p>Vincule seu Google a esta conta para manter o lutador, a prévia e o saldo de edições. Depois, você vai entrar apenas com Google.</p>'+
-      '<button class="primary" id="googleLogin">Vincular Google</button>')
+      rememberChoice+'<button class="primary" id="googleLogin">Vincular Google</button>')
     identity(photo)
     googleButton(true,photo)
   }
@@ -426,7 +428,7 @@ const Creator=(()=>{
       page(photo?'Testar minha foto':'Criador de lutadores',identityRow()+
         (switchAccount?
           '<p>Esta conta ainda não tem convite para a beta. Se já criou um lutador, entre com a conta dele para testar sua foto.</p>'+
-          '<button id="googleLogin" class="primary">Trocar conta Google</button>':
+          rememberChoice+'<button id="googleLogin" class="primary">Trocar conta Google</button>':
           '<p>O criador está temporariamente indisponível.</p>')+
         '<button id="seeDemos" class="ghost">Ver comunidade</button>')
       identity(photo)
