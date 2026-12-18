@@ -1,4 +1,4 @@
-# Briga de Rua · v2.13.0
+# Briga de Rua · v2.13.1
 
 ## Beta pública
 
@@ -12,7 +12,7 @@ A criação paga fica desligada por padrão. Quando ativada, exige login Google 
 
 O [Giro](https://brigaderua.flowofdevelopment.com/?treino=giro) é uma demonstração de treino criada com uma referência sintética de corpo inteiro. O link não usa vaga, análise ou pontos da torre.
 
-- Entre no [criador](https://brigaderua.flowofdevelopment.com/?criar=1) com uma conta convidada. Clique em **Escolher foto** ou, se já registrou um lutador, em **Testar visual por foto**.
+- Abra [Testar minha foto](https://brigaderua.flowofdevelopment.com/?foto=1) com a conta convidada. Se estiver com outro login, use **Trocar conta Google**. Na seleção, o atalho fica no topo de **Meu personagem**. Mesmo com a vaga ocupada e sem edições, você pode usar seu saldo de fotos para treinar em privado. Em uma conta convidada sem lutador, a foto vai para o formulário de criação.
 - Selecione uma foto sua ou autorizada, de até 16 MB. O enquadramento é automático ou manual. Um retrato orienta o rosto e o cabelo. Meio corpo acrescenta a parte de cima da roupa. Corpo inteiro inclui o porte, a calça e os calçados. Use os ajustes para descrever o que falta ou trocar o figurino. A prévia é uma interpretação em peças estilizadas do jogo.
 - Só **Montar visual** envia a imagem, reduzida e recodificada no navegador. Na beta a API da OpenAI recebe a cópia com `store: false`. Consulte as [regras de retenção do provedor](https://developers.openai.com/api/docs/guides/your-data). O jogo não grava a foto no SQLite, no histórico de prompts nem na ficha pública. No Mac o Codex usa um JPEG temporário removido após a execução.
 - Há quatro análises por conta, separadas da geração e das três edições. Uma recusa de conteúdo também usa análise. A prévia mais recente pode ser reaberta sem reenviar a imagem. Girar, ampliar, ajustar o rosto e a armação e testar o lutador não consomem análises.
@@ -24,7 +24,7 @@ Manter um lutador grátis e oferecer vagas permanentes por compra avulsa. Avalia
 
 Antes de cobrar, medir quantas contas registram o primeiro lutador e querem uma nova vaga. Estimar custos com tentativas, taxas e suporte. Para implementar, separar os rascunhos e cotas por vaga, migrar a unicidade do dono sem mudar os IDs existentes e liberar vagas uma única vez por pagamento confirmado no servidor. Esta versão continua com uma vaga e sem pagamentos.
 
-## Testar no Mac · v2.13.0
+## Testar no Mac · v2.13.1
 
 O login do jogo usa uma chave web própria do Firebase. Configure `BRIGA_FIREBASE_WEB_KEY` em `server/.env.firebase` (ignorado pelo Git) ou no ambiente. Para testar o login, use `http://localhost:5191`. A API do jogo entrega somente o identificador público do navegador. O segredo da OpenAI permanece no servidor.
 
@@ -32,7 +32,7 @@ Na raiz de Jogos, instale as dependências uma vez com `npm ci --prefix games/br
 
 Para experimentar os lutadores do vídeo sem gastar uma edição, acesse **Comunidade → Testar no treino** ou abra diretamente o [Farol](http://localhost:5191/games/briga-de-rua/?treino=farol) ou a [Cadência](http://localhost:5191/games/briga-de-rua/?treino=cadencia).
 
-1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.13.0&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
+1. Acesse [Crie seu personagem](http://localhost:5191/games/briga-de-rua/?v=2.13.1&criar=1). Se já tinha uma conta neste Mac, use **Já tenho conta local**, digite seu apelido e senha e escolha **Vincular Google**. Isso preserva o lutador, a prévia e o saldo de edições. Uma conta nova começa em **Entrar com Google**.
 2. Preencha nome, cidade, aparência, arena, dois especiais livres e dois especiais de barra. Clique em **Gerar com Codex**.
 3. Confira o visual, a arena, as quatro sequências e o consumo de tokens. **Testar no treino** já dá duas barras. Use **B** para recarregar e **P → Voltar à prévia** para avaliar, editar ou registrar.
 4. **Registrar lutador** ocupa a vaga da conta e publica apenas a ficha jogável nesta instalação. Até registrar, a prévia é privada e pode ser substituída. Depois, o cartão fica à esquerda dos originais. **Comunidade** lista os demais criados e pode ser usada sem login.

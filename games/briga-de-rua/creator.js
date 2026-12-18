@@ -135,10 +135,10 @@ const Creator=(()=>{
       }
     }
   }
-  function googleButton(link=false){
+  function googleButton(link=false,photo=false){
     if(!account.beta&&location.hostname!=='localhost'){
       $('googleLogin').textContent='Abrir criador em localhost'
-      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+'?v=2.13.0&criar=1')
+      $('googleLogin').onclick=()=>location.assign('http://localhost:'+location.port+location.pathname+(photo?'?foto=1':'?v=2.13.1&criar=1'))
       return
     }
     GoogleLogin.prepare().catch(()=>{})
@@ -146,10 +146,10 @@ const Creator=(()=>{
       const idToken=await GoogleLogin.signIn()
       await request(link?'link-google':'google',{idToken})
       await refresh()
-      home()
+      home(false,photo)
     })
   }
-  function login(legacy=false){
+  function login(legacy=false,photo=false){
     if(legacy){
       page('Conta local',
         '<p>Entre com o apelido e a senha que usava neste Mac. Depois, vincule seu Google para manter seu lutador e suas edições.</p>'+
@@ -157,40 +157,41 @@ const Creator=(()=>{
         '<label>Senha<input type="password" autocomplete="current-password" name="password" minlength="8" maxlength="128" required></label>'+
         '<button class="primary" id="join">Entrar na conta local</button></form>'+
         '<button class="ghost" id="switchLogin">Voltar</button>')
-      $('switchLogin').onclick=()=>login()
+      $('switchLogin').onclick=()=>login(false,photo)
       $('loginForm').onsubmit=e=>{
         e.preventDefault()
         const data=Object.fromEntries(new FormData(e.target))
         wait($('join'),'Entrando…',async()=>{
           await request('login',data)
           await refresh()
-          home()
+          home(false,photo)
         })
       }
       return
     }
-    page('Crie seu personagem',
-      '<p>Entre para criar e testar seu lutador. Cada conta tem uma vaga, uma geração inicial e três edições.</p>'+
+    page(photo?'Testar minha foto':'Crie seu personagem',
+      (photo?'<p>Entre com a conta do seu lutador. Você pode testar outro visual no treino sem alterar o personagem ou gastar uma edição.</p>':
+        '<p>Entre para criar e testar seu lutador. Cada conta tem uma vaga, uma geração inicial e três edições.</p>')+
       '<button id="googleLogin" class="primary">Entrar com Google</button>'+
       (account.beta?'<p class="note">Na beta, a criação com IA é exclusiva para convidados. Você pode jogar e enviar sugestões sem entrar.</p>':location.hostname==='localhost'?
         '<p class="note">Já criou um lutador neste Mac? Acesse sua conta local antes do primeiro login com Google para manter seu progresso.</p>'+
         '<button class="ghost" id="switchLogin">Já tenho conta local</button>':
         '<p class="note">Para entrar com Google, use o endereço local autorizado. O jogo vai abrir no mesmo Mac.</p>'))
-    if($('switchLogin'))$('switchLogin').onclick=()=>login(true)
-    googleButton()
+    if($('switchLogin'))$('switchLogin').onclick=()=>login(true,photo)
+    googleButton(false,photo)
   }
-  function linkAccount(){
+  function linkAccount(photo){
     page('Vincular conta',identityRow()+
       '<p>Vincule seu Google a esta conta para manter o lutador, a prévia e o saldo de edições. Depois, você vai entrar apenas com Google.</p>'+
       '<button class="primary" id="googleLogin">Vincular Google</button>')
-    identity()
-    googleButton(true)
+    identity(photo)
+    googleButton(true,photo)
   }
-  function identity(){
+  function identity(photo=false){
     $('signout').onclick=()=>wait($('signout'),'Saindo…',async()=>{
       await request('logout',{})
       await refresh()
-      login()
+      login(false,photo)
     })
   }
   function budget(){
@@ -200,7 +201,7 @@ const Creator=(()=>{
     return 'Edições restantes · '+left+' de 3'
   }
   const identityRow=()=>'<div class="identity"><span>'+(account.verified?'Google · ':'Conta local · ')+account.login.replace(/^google:/,'')+'</span>'+
-    (mine()?'':'<strong id="editBudget" aria-live="polite">'+budget()+'</strong>')+
+    (mine()||account.beta&&!account.creatorEnabled?'':'<strong id="editBudget" aria-live="polite">'+budget()+'</strong>')+
     '<button id="signout">Sair da conta</button></div>'
   const fields=[
     ['name','Nome de luta','Ex. Trovão',16],
@@ -217,11 +218,17 @@ const Creator=(()=>{
     const base=roster[mine()]
     PhotoStudio.open({account,initial,page,request,wait,base,back:()=>home(),practice:(f,look)=>startTrial(f,()=>tryPhoto(look))})
   }
-  function form(values,selected){
+  function editPhoto(values,selected){
+    const initial=selected&&account.photoStyle?.token===selected.token?{...account.photoStyle,look:selected.look}:null
+    PhotoStudio.open({account,initial,page,request,wait,base:TrainingGuests[0],
+      back:()=>form(values,selected),apply:r=>form(values,r)})
+  }
+  function form(values,selected,photo=false){
     const draft=account.draft
     if(selected===undefined&&draft?.photoToken){
       selected={token:draft.photoToken,look:draft.design}
     }
+    if(photo&&canUsePhoto())return editPhoto(values,selected)
     page('Crie seu personagem',identityRow()+
       (canUsePhoto()?'<div class="photoInvite">'+(selected?'<img id="selectedLook" alt="">':'')+
         '<div><b>'+(selected?'Visual da foto selecionado':'Criar a partir de uma foto')+'</b><small>'+(selected?'Você ainda escolhe o estilo de luta.':'Opcional · Use o rosto ou o corpo inteiro.')+'</small></div>'+
@@ -239,12 +246,7 @@ const Creator=(()=>{
     identity()
     if($('fromPhoto')){
       const collect=()=>Object.fromEntries(new FormData($('make')))
-      $('fromPhoto').onclick=()=>{
-        const existing=collect()
-        const initial=selected&&account.photoStyle?.token===selected.token?{...account.photoStyle,look:selected.look}:null
-        PhotoStudio.open({account,initial,page,request,wait,base:TrainingGuests[0],
-          back:()=>form(existing,selected),apply:r=>form(existing,r)})
-      }
+      $('fromPhoto').onclick=()=>editPhoto(collect(),selected)
       if(selected){
         $('selectedLook').src=Atelier.render(PhotoStudio.fromLook(TrainingGuests[0],selected),true)
         const field=$('make').elements.appearance
@@ -369,20 +371,25 @@ const Creator=(()=>{
     const first=form.querySelector('.stars')
     ;(first.querySelector(':checked')||first.querySelector('input')).focus({preventScroll:true})
   }
-  function home(notesSaved=false){
-    if(!account.login)return login()
-    if(!account.verified)return linkAccount()
+  function home(notesSaved=false,photo=false){
+    if(!account.login)return login(false,photo)
+    if(!account.verified)return linkAccount(photo)
     const saved=!!mine(),draft=account.draft
-    if(!saved&&!draft&&account.beta&&!account.creatorEnabled){
-      page('Criador de lutadores',identityRow()+
-        '<p>'+(account.generationOnline?'A criação com IA está disponível apenas para os convidados da beta.':'A geração de lutadores está pausada enquanto preparamos a beta.')+'</p>'+
-        '<p class="note">Você pode jogar com os seis lutadores e testar os personagens de demonstração na comunidade.</p>'+
-        '<button id="seeDemos" class="primary">Ver comunidade</button>')
-      identity()
+    if(account.beta&&((!saved&&!draft&&!account.creatorEnabled)||(photo&&!canUsePhoto()))){
+      const switchAccount=account.generationOnline&&!account.creatorEnabled
+      page(photo?'Testar minha foto':'Criador de lutadores',identityRow()+
+        (switchAccount?
+          '<p>Esta conta ainda não tem convite para a beta. Se já criou um lutador, entre com a conta dele para testar sua foto.</p>'+
+          '<button id="googleLogin" class="primary">Trocar conta Google</button>':
+          '<p>O criador está temporariamente indisponível.</p>')+
+        '<button id="seeDemos" class="ghost">Ver comunidade</button>')
+      identity(photo)
+      if(switchAccount)googleButton(false,photo)
       $('seeDemos').onclick=community
       return
     }
-    if(!saved&&!draft)return form()
+    if(photo&&canUsePhoto()&&saved)return tryPhoto()
+    if(!saved&&(!draft||photo))return form(undefined,undefined,photo)
     const f=saved?roster[mine()]:Briga.fromDesign({id:roster.length,...draft.brief,design:draft.design})
     const scene=Atelier.landscape(Atelier.venue(f))
     const bg=scene.image.toDataURL('image/jpeg',.88)
@@ -397,12 +404,13 @@ const Creator=(()=>{
     }
     const usage=tokens?'<p class="note">'+draft.model+' · '+tokens.input+' tokens de entrada · '+tokens.output+' de saída'+(tokens.calls>1?' · '+tokens.calls+' chamadas no mesmo envio':'')+(account.beta?' · Custo estimado de US$ '+(tokens.nanoUSD/1e9).toFixed(6):'. Uso do Codex local.')+'</p>':''
     page(saved?'Meu personagem':'Prévia do lutador',identityRow()+
+      (saved&&canUsePhoto()?'<div class="photoInvite"><div><b>Treino privado</b><small>Experimente um visual sem alterar '+f.name+'.</small></div>'+
+        '<button id="tryPhoto">Testar minha foto</button></div>':'')+
       '<div class="review"><div id="pose"><img alt="Prévia 3D do lutador" id="heroPic"><span>'+f.design.arena.name+'</span></div>'+
       '<div><div class="reviewHeading"><h3>'+f.name+'</h3><button id="ratePowers">Avaliar poderes</button></div>'+
       (notesSaved===true?'<p class="ratingSaved" role="status">Notas salvas</p>':'')+'<p>'+f.city+' · '+f.style+'</p>'+
       f.moves.map(m=>'<div class="skillRow"><b>'+m.name+tag(m)+'<small>'+(m.detail||types[m.kind]||m.kind)+' · '+(['Livre','1 barra','2 barras'][m.cost])+'</small></b>'+keys(m.command)+'</div>').join('')+'</div></div>'+
-      (saved?'<button id="useMine" class="primary">Escolher meu lutador</button>'+
-        (canUsePhoto()?'<button id="tryPhoto" class="ghost">Testar visual por foto</button>':''):
+      (saved?'<button id="useMine" class="primary">Escolher meu lutador</button>':
         (account.previous?'<button id="compareDraft">'+(draft.repaired?'Ver '+account.previous.design.bar2.name:draft.design.simple1.steps?'Ver prévia antiga':'Ver novos poderes')+'</button>':'')+
         (account.previous&&draft.repaired?'<p class="note">Teste as duas versões sem gastar edições. Ao editar ou registrar, você fica com a versão escolhida.</p>':usage)+'<p class="note">Ao registrar, seu lutador fica disponível na comunidade e ocupa a única vaga da conta. As descrições ficam privadas.</p>'+
         '<div class="reviewButtons"><button class="ghost" id="revise"'+(account.remaining===0?' disabled>Sem edições':'>Editar descrições')+'</button><button class="ghost" id="trialRun">Testar no treino</button>'+ 
@@ -562,18 +570,21 @@ const Creator=(()=>{
       connected=false
       stats(load('towerStats',[]))
     })
-    const requested=new URLSearchParams(location.search).get('treino')
+    const params=new URLSearchParams(location.search)
+    const requested=params.get('treino'),photo=params.get('foto')==='1'
     const sample=TrainingGuests.find(f=>f.key===requested)
     if(sample)ready.then(()=>{
       if(!fight&&!box().open&&!modal)startTrial(guest(sample),community)
     })
     $('createFighter').onclick=()=>open(()=>connected?home():offline())
-    if(!sample&&new URLSearchParams(location.search).get('criar')==='1')ready.then(()=>$('createFighter').click())
+    if(!sample&&(photo||params.get('criar')==='1'))ready.then(()=>{
+      if(!fight&&!modal&&!box().open)connected?home(false,photo):offline()
+    })
     $('suggestions').onclick=()=>open(suggestions)
     $('community').onclick=()=>open(community)
     $('scoreCard').onclick=$('ranking').onclick=()=>openRanking()
-    const sort=new URLSearchParams(location.search).get('ranking')
-    if(!sample&&sort&&!new URLSearchParams(location.search).has('criar')){
+    const sort=params.get('ranking')
+    if(!sample&&!photo&&sort&&!params.has('criar')){
       ready.then(()=>{if(!fight&&!modal&&!box().open)ranking(sort==='vitorias'?'wins':'uses')})
     }
     setInterval(syncRanking,20000)

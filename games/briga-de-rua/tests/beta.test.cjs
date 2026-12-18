@@ -12,7 +12,8 @@ const {generator,receipt,ceiling,hold}=require('../server/provider.cjs')
 
 async function site(t,generate,webKey=null,vision){
   const db=openStore(':memory:')
-  const app=create({db,webKey,vision,production:true,allow:[digest('owner')],generate,verifyToken:async uid=>{
+  const app=create({db,webKey,vision,production:true,allow:[digest('owner')],generate,verifyToken:async token=>{
+    const uid=token.split(':')[0]
     const now=Math.floor(Date.now()/1000)
     return {uid,auth_time:now,exp:now+3600,email_verified:true,
       firebase:{sign_in_provider:'google.com',identities:{'google.com':[uid]}}}
@@ -277,4 +278,31 @@ test('A visão usa o mesmo teto do jogo e não grava a imagem no extrato',async 
   db.prepare('UPDATE beta_spending SET nano_usd=?').run(ceiling)
   await assert.rejects(run(),{status:429})
   assert.equal(calls,1)
+})
+
+test('Conta convidada com lutador e sem edições mantém o treino por foto ao trocar de Google',async t=>{
+  const vision=async()=>({model:'test',answer:JSON.stringify({framing:'inteiro',look})})
+  const {db,call}=await site(t,async()=>{throw Error('Geração indevida')},null,vision)
+  const first=await call('google',{idToken:'owner'})
+  const uid=db.prepare('SELECT account FROM google_identity WHERE uid=?').get('owner').account
+  db.prepare('INSERT INTO character(id,owner,name,city,design) VALUES(6,?,?,?,?)').run(uid,'Titular','Salvador',JSON.stringify(giro))
+  db.prepare('INSERT INTO creator_usage(account,calls) VALUES(?,4)').run(uid)
+  const catalog=async s=>(await call('catalog',null,200,s)).json
+  const guest=await call('google',{idToken:'guest'},200,first.session)
+  const other=await catalog(guest.session)
+  assert.equal(other.creatorEnabled,false)
+  assert.equal(other.photoRemaining,undefined)
+  await call('photo',{ticket:other.ticket,image:frame()},403,guest.session)
+  const {session}=await call('google',{idToken:'owner:second-login'},200,guest.session)
+  const before=await catalog(session)
+  assert.equal(before.mine,6)
+  assert.equal(before.remaining,0)
+  assert.equal(before.photoRemaining,4)
+  await call('photo',{ticket:before.ticket,image:frame()},200,session)
+  const after=await catalog(session)
+  assert.equal(after.photoRemaining,3)
+  assert.equal(after.remaining,0)
+  assert.deepEqual(after.fighters,before.fighters)
+  assert.deepEqual(after.stats,before.stats)
+  assert.equal((await catalog(guest.session)).photoStyle,undefined)
 })

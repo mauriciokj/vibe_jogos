@@ -214,3 +214,8 @@ Original prompt: eu querp fazer um jogo inicial com 6 lutadores, pode ser nesse 
 - Há quatro análises de imagem por conta, com validação de convite e tamanho, fila e teto compartilhado com a criação por texto. A imagem e as notas de figurino não vão para o histórico. O servidor aplica à ficha apenas um visual da conta e ajustes validados.
 - Giro é uma demonstração de treino em `?treino=giro`. Teste real de corpo inteiro com imagem sintética e uma geração de poderes. Estimativa com base nos tokens de cada chamada de US$ 0,000329675 e US$ 0,001579550. A armação foi ajustada para redonda na prévia.
 - 151 testes passaram, incluindo as sequências do Giro nos dois sentidos, limites e privacidade. Chromium em 1280×960 e 390×844 com conta em memória e respostas reaproveitadas do teste. Registro, treino particular e volta ao criador preservaram a ficha pública e as estatísticas. Os outros enquadramentos foram cobertos com respostas simuladas.
+
+## v2.13.1 · Acesso ao treino por foto
+
+- O atalho **Testar minha foto** fica no topo da ficha registrada. O link `?foto=1` abre a foto diretamente e preserva o destino durante o login. Contas sem convite podem selecionar outra conta Google sem sair da tela. A lista de acesso e a regra de uma vaga continuam valendo.
+- 152 testes locais passaram. O teste de navegador usou a ficha pública do Haru, identidades simuladas, uma resposta de foto já disponível e banco em memória. Com a vaga ocupada e zero edições, o treino manteve os poderes, a ficha publicada e o ranking. Telas conferidas em 1280×720 e 375×812.
